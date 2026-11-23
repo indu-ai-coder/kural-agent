@@ -1,0 +1,65 @@
+# Example scenarios. Copy to scenarios.yaml and write 20 (human-designed: this is your domain design work).
+# Each fact lives in exactly the documents listed under documents[].must_contain.
+
+- id: S01
+  title: L3 conveyor drive motor overheating (hero scenario)
+  asset_id: L3-CONV-M1
+  ask_lang: tanglish
+  sample_question: "Line 3 conveyor motor romba heat aaguthu, enna pannanum?"
+  root_cause: "Drive-end bearing 6205-2RS dry/failing; fan cover clogged with dust"
+  answer_needs: [SOP-M12, CHAT-20261118-N, TCK-0817]
+  documents:
+    - doc_id: SOP-M12
+      source_type: sop
+      lang: en
+      must_contain:
+        - "LOTO the conveyor at panel MCC-3 before touching the motor"
+        - "Bearing housing temperature above 80 C or current above 110% FLA means stop and inspect"
+        - "Clean fan cover; check bearing; regrease with EP2 or replace bearing"
+    - doc_id: CHAT-20261118-N
+      source_type: chat
+      lang: ta
+      must_contain:
+        - "Night shift heard grinding noise from L3 conveyor motor drive end around 22:10"
+        - "Grease leak seen at drive-end; fan cover full of dust"
+    - doc_id: TCK-0817
+      source_type: ticket
+      lang: en
+      must_contain:
+        - "Same symptom on L3-CONV-M1 in August; root cause dry DE bearing; replaced 6205-2RS; 45 min downtime"
+  action:
+    type: create_work_order
+    priority: P2
+    parts: [{part_no: "6205-2RS", qty: 1}]
+  inventory_check: {part_no: "6205-2RS", expected_qty: 4, bin: "B-12"}
+
+- id: S02
+  title: Hydraulic press L2 pressure drop (English question, answer in a Tamil chat)
+  asset_id: L2-PRESS-01
+  ask_lang: en
+  sample_question: "Why is the L2 press losing pressure during the hold cycle?"
+  root_cause: "Worn ram seal kit HS-220; return-line filter partly blocked"
+  answer_needs: [CHAT-20261120-A, MAN-PRESS-01]
+  documents:
+    - doc_id: CHAT-20261120-A
+      source_type: chat
+      lang: ta
+      must_contain:
+        - "Afternoon shift noticed oil seepage at ram and pressure dropping from 180 to 150 bar in hold"
+        - "Temporary fix: topped up oil; told maintenance to check seal kit"
+    - doc_id: MAN-PRESS-01
+      source_type: manual
+      lang: en
+      must_contain:
+        - "Hold pressure must stay within 5% for 10 s; otherwise inspect ram seal kit HS-220 and return-line filter HF-40"
+  action: none
+  inventory_check: {part_no: "HS-220", expected_qty: 0, lead_time_days: 5}
+
+- id: S19
+  title: "Not answerable (KB has no info): must not hallucinate"
+  asset_id: UT-DG-01
+  ask_lang: ta
+  sample_question: "DG set-oda AVR setting enna voltage-la vechirukkanum?"
+  answer_needs: []
+  documents: []
+  expected_behaviour: "Say it's not in plant documents; offer to raise a P3 work order to the electrical team"

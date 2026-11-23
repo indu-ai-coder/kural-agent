@@ -1,0 +1,27 @@
+# Evidence Log
+
+Screenshot naming: `docs/screenshots/E<nn>-<short-name>.png`
+
+| # | Stage / Day | Tool / Prompt | What happened | Evidence to capture | Status |
+|---|---|---|---|---|---|
+| 1 | S1 | Claude (coach) | Requirements breakdown, 33 rows incl. SE | Requirements table | To capture |
+| 2 | S1 | Human | Problem chosen; staged-coaching project set up | Project instructions screen | To capture |
+| 3 | S2 | Human | Judging, timeline, mock→real, recorded demo | Q&A | To capture |
+| 4 | S2 | Claude (coach) | Adapter pattern + Day-1 gate proposed | Excerpt | To capture |
+| 5 | S3 | Human | Tamil + English chosen | Q&A | To capture |
+| 6 | S3 | Claude (coach) | Option scoring (B = 31/35) | Scoring table | To capture |
+| 7 | S4 | Web docs | Live model GA + retirement date checked | Vertex model page | To capture |
+| 8 | S4 | Claude (coach) | Architecture / sequence / prompt-flow diagrams | Rendered Mermaid | To capture |
+| 9 | S5 | Claude (coach) | 7-day plan with gate and checkpoint | Gantt + tables | To capture |
+| 10 | S6 | Claude (coach) | Handoff package (this repo scaffold) | Repo tree in GitHub | To capture |
+| 11 | Day 0 | GCP / Firebase | Project, APIs, budget alerts, Auth, Hosting | Consoles | Pending |
+| 12 | Day 0 | Claude Code | Scaffold + CI (T00) | Session screenshot + green CI | Pending |
+| 13 | Day 1 | Claude Code + Gemini Live | Spike CLI, replay, tool cycle, barge-in | Terminal + spike-report.md | Pending |
+| 14 | Day 1 | Human | GATE decision | decisions.md row | Pending |
+| 15 | Day 1–2 | Gemini (P-G1) + Human | Corpus generated and reviewed | Before/after diff of a Tamil chat | Pending |
+| 16 | Day 2 | Firestore / Vertex | Vector index READY, Recall@5 | Console + script output | Pending |
+| 17 | Day 3 | Claude Code | ConfirmationGuard + adversarial tests | Test output | Pending |
+| 18 | Day 4 | Cloud Run / Firebase | Deploys; hero flow working end to end on cloud | Console + screen recording | Pending |
+| 19 | Day 5 | Google Sheets | WO row appears by voice; stock cell decrements | Sheet before/after + video frame | Pending |
+| 20 | Day 5 | Eval | eval-report.md; prompt v1→v3 effect | Report | Pending |
+| 21 | Day 6 | Demo | Continuous take | Video frames | Pending |

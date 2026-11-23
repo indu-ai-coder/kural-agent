@@ -1,0 +1,131 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "kural/ws-protocol/1.0.0",
+  "title": "Kural client <-> relay WebSocket JSON messages",
+  "description": "Text frames only. Binary frames carry PCM16 audio (client->relay 16 kHz, relay->client 24 kHz).",
+  "oneOf": [
+    { "$ref": "#/$defs/start" },
+    { "$ref": "#/$defs/text" },
+    { "$ref": "#/$defs/vad_end" },
+    { "$ref": "#/$defs/playback_started" },
+    { "$ref": "#/$defs/ui_decision" },
+    { "$ref": "#/$defs/stop" },
+    { "$ref": "#/$defs/ready" },
+    { "$ref": "#/$defs/transcript" },
+    { "$ref": "#/$defs/interrupted" },
+    { "$ref": "#/$defs/turn_complete" },
+    { "$ref": "#/$defs/tool" },
+    { "$ref": "#/$defs/citations" },
+    { "$ref": "#/$defs/action_update" },
+    { "$ref": "#/$defs/latency" },
+    { "$ref": "#/$defs/reconnecting" },
+    { "$ref": "#/$defs/error" }
+  ],
+  "$defs": {
+    "start": {
+      "type": "object", "required": ["type", "id_token"],
+      "properties": {
+        "type": { "const": "start" },
+        "id_token": { "type": "string" },
+        "resume_handle": { "type": ["string", "null"] },
+        "client_info": { "type": "object", "properties": { "ua": { "type": "string" }, "lang_hint": { "type": "string" } } }
+      }
+    },
+    "text": {
+      "type": "object", "required": ["type", "text"],
+      "properties": { "type": { "const": "text" }, "text": { "type": "string", "maxLength": 1000 } }
+    },
+    "vad_end": {
+      "type": "object", "required": ["type", "t_client_ms"],
+      "properties": { "type": { "const": "vad_end" }, "t_client_ms": { "type": "number" } }
+    },
+    "playback_started": {
+      "type": "object", "required": ["type", "turn_id", "t_client_ms"],
+      "properties": { "type": { "const": "playback_started" }, "turn_id": { "type": "integer" }, "t_client_ms": { "type": "number" }, "ttfa_ms": { "type": ["number", "null"] } }
+    },
+    "ui_decision": {
+      "type": "object", "required": ["type", "confirmation_id", "decision"],
+      "properties": { "type": { "const": "ui_decision" }, "confirmation_id": { "type": "string" }, "decision": { "enum": ["confirm", "cancel"] } }
+    },
+    "stop": { "type": "object", "required": ["type"], "properties": { "type": { "const": "stop" } } },
+
+    "ready": {
+      "type": "object", "required": ["type", "session_id"],
+      "properties": { "type": { "const": "ready" }, "session_id": { "type": "string" }, "model_id": { "type": "string" }, "action_backend": { "type": "string" } }
+    },
+    "transcript": {
+      "type": "object", "required": ["type", "turn_id", "role", "text", "final"],
+      "properties": {
+        "type": { "const": "transcript" }, "turn_id": { "type": "integer" },
+        "role": { "enum": ["user", "agent"] }, "text": { "type": "string" }, "final": { "type": "boolean" }
+      }
+    },
+    "interrupted": {
+      "type": "object", "required": ["type", "turn_id"],
+      "properties": { "type": { "const": "interrupted" }, "turn_id": { "type": "integer" } }
+    },
+    "turn_complete": {
+      "type": "object", "required": ["type", "turn_id"],
+      "properties": { "type": { "const": "turn_complete" }, "turn_id": { "type": "integer" } }
+    },
+    "tool": {
+      "type": "object", "required": ["type", "turn_id", "name", "status"],
+      "properties": {
+        "type": { "const": "tool" }, "turn_id": { "type": "integer" }, "name": { "type": "string" },
+        "status": { "enum": ["started", "ok", "error", "refused"] }, "ms": { "type": ["number", "null"] }, "detail": { "type": ["string", "null"] }
+      }
+    },
+    "citations": {
+      "type": "object", "required": ["type", "turn_id", "items"],
+      "properties": {
+        "type": { "const": "citations" }, "turn_id": { "type": "integer" },
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object", "required": ["chunk_id", "source_type", "title", "lang", "snippet"],
+            "properties": {
+              "chunk_id": { "type": "string" }, "doc_id": { "type": "string" },
+              "source_type": { "enum": ["sop", "manual", "ticket", "chat", "wiki"] },
+              "title": { "type": "string" }, "lang": { "enum": ["en", "ta", "mixed"] },
+              "snippet": { "type": "string" }, "uri": { "type": ["string", "null"] }, "score": { "type": "number" }
+            }
+          }
+        }
+      }
+    },
+    "action_update": {
+      "type": "object", "required": ["type", "confirmation_id", "action_type", "status"],
+      "properties": {
+        "type": { "const": "action_update" }, "confirmation_id": { "type": "string" },
+        "action_type": { "enum": ["create_work_order", "reserve_part"] },
+        "status": { "enum": ["pending", "committed", "cancelled", "expired", "refused", "failed"] },
+        "readback_text": { "type": ["string", "null"] }, "payload": { "type": "object" },
+        "external_id": { "type": ["string", "null"] }, "url": { "type": ["string", "null"] },
+        "backend": { "enum": ["mock", "sheets"] }, "reason": { "type": ["string", "null"] }
+      }
+    },
+    "latency": {
+      "type": "object", "required": ["type", "turn_id", "hops"],
+      "properties": {
+        "type": { "const": "latency" }, "turn_id": { "type": "integer" },
+        "ttfa_ms": { "type": ["number", "null"], "description": "client vad_end -> playback_started" },
+        "hops": {
+          "type": "object",
+          "properties": {
+            "relay_first_audio_ms": { "type": ["number", "null"], "description": "server: last user audio frame -> first model audio frame" },
+            "tool_total_ms": { "type": ["number", "null"] },
+            "retrieval_ms": { "type": ["number", "null"] },
+            "embed_ms": { "type": ["number", "null"] },
+            "adapter_ms": { "type": ["number", "null"] }
+          }
+        },
+        "grounded": { "type": "boolean" }
+      }
+    },
+    "reconnecting": { "type": "object", "required": ["type"], "properties": { "type": { "const": "reconnecting" }, "attempt": { "type": "integer" } } },
+    "error": {
+      "type": "object", "required": ["type", "code", "message"],
+      "properties": { "type": { "const": "error" }, "code": { "type": "string" }, "message": { "type": "string" } }
+    }
+  }
+}

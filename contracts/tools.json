@@ -1,0 +1,125 @@
+{
+  "version": "1.0.0",
+  "notes": "Gemini Live function declarations. Loaded by kural.relay.tools.load_tools(). Descriptions are part of the prompt: version changes in docs/prompt-log.md.",
+  "function_declarations": [
+    {
+      "name": "search_knowledge",
+      "description": "Search CHN-1 plant knowledge: SOPs, OEM manuals, past maintenance tickets, shift-handover chats (often Tamil/Tanglish) and the plant wiki. ALWAYS call this before stating any plant-specific fact (procedures, settings, causes, past fixes, part numbers). Give the question twice: exactly as the user said it, and as a short English rewrite with technical terms and asset names.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "query_original": {
+            "type": "string",
+            "description": "The user's question in their own language and words (Tamil script, Tanglish or English)."
+          },
+          "query_en": {
+            "type": "string",
+            "description": "Concise English rewrite, e.g. 'Line 3 conveyor drive motor overheating troubleshooting'."
+          },
+          "asset_id": {
+            "type": "string",
+            "description": "Asset ID if known, e.g. 'L3-CONV-M1'. Omit if unsure."
+          },
+          "source_types": {
+            "type": "array",
+            "items": { "type": "string", "enum": ["sop", "manual", "ticket", "chat", "wiki"] },
+            "description": "Optional filter. Omit to search all sources."
+          }
+        },
+        "required": ["query_original", "query_en"]
+      }
+    },
+    {
+      "name": "check_inventory",
+      "description": "Check spare-part stock at the plant store. Use for questions like 'bearing stock irukka?'. Returns matching parts with quantity and bin.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "part_query": { "type": "string", "description": "Part number or description in English, e.g. '6205-2RS bearing'." },
+          "asset_id": { "type": "string", "description": "Asset the part is for, if known." },
+          "plant": { "type": "string", "description": "Plant code. Default 'CHN-1'." }
+        },
+        "required": ["part_query"]
+      }
+    },
+    {
+      "name": "get_open_work_orders",
+      "description": "List open work orders for an asset, to avoid duplicates and answer 'already ticket irukka?'.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "asset_id": { "type": "string", "description": "Asset ID, e.g. 'L3-CONV-M1'." }
+        },
+        "required": ["asset_id"]
+      }
+    },
+    {
+      "name": "propose_work_order",
+      "description": "PROPOSE (does not create) a maintenance work order. Returns a confirmation_id and readback_text. You MUST read readback_text to the user in their language and wait for an explicit yes before calling confirm_action.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "asset_id": { "type": "string" },
+          "summary_en": { "type": "string", "description": "One-line English summary of the fault and requested work." },
+          "summary_user_lang": { "type": "string", "description": "Same summary in the user's language." },
+          "priority": { "type": "string", "enum": ["P1", "P2", "P3", "P4"], "description": "P1 = line down/safety, P2 = degrading, P3 = planned, P4 = minor." },
+          "parts": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "part_no": { "type": "string" },
+                "qty": { "type": "integer" }
+              },
+              "required": ["part_no", "qty"]
+            }
+          },
+          "citations": {
+            "type": "array",
+            "items": { "type": "string" },
+            "description": "chunk_ids from search_knowledge that support this work order."
+          }
+        },
+        "required": ["asset_id", "summary_en", "priority"]
+      }
+    },
+    {
+      "name": "propose_part_reservation",
+      "description": "PROPOSE (does not reserve) reserving spare parts from the store. Returns confirmation_id and readback_text. Read it back and wait for an explicit yes before confirm_action.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "part_no": { "type": "string" },
+          "qty": { "type": "integer" },
+          "wo_id": { "type": "string", "description": "Work order to link, if one exists." }
+        },
+        "required": ["part_no", "qty"]
+      }
+    },
+    {
+      "name": "confirm_action",
+      "description": "Execute or cancel a previously proposed action. Call with decision='confirm' ONLY after the user clearly agreed (e.g. 'sari', 'aamaa', 'ok', 'confirm', 'podunga') in their latest turn. Use decision='cancel' if they said no or want changes. The server verifies confirmation independently and may refuse.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "confirmation_id": { "type": "string" },
+          "decision": { "type": "string", "enum": ["confirm", "cancel"] }
+        },
+        "required": ["confirmation_id", "decision"]
+      }
+    },
+    {
+      "name": "capture_field_note",
+      "description": "STRETCH (bonus). Save a technician's spoken tip or observation as a field note for knowledge-base review. Not published until a supervisor approves.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "asset_id": { "type": "string" },
+          "note_user_lang": { "type": "string" },
+          "note_en": { "type": "string" }
+        },
+        "required": ["note_user_lang", "note_en"]
+      }
+    }
+  ]
+}
