@@ -15,7 +15,7 @@
 | Barge-in stop p50 | < 500 ms | | |
 | TTFA plain p50 / p95 | < 1.0 s | | |
 | TTFA grounded p50 / p95 (filler p50) | < 2.5 s (< 1 s) | | |
-| Cost per resolved query | ≈ $0.035–0.05 | | from usage metadata |
+| Cost per resolved query | ≈ ₹3.0–4.3 (INR, at ₹85 per US dollar) | | from usage metadata |
 
 ## Test sets
 - `data/eval/gold_queries.jsonl`: 40 text queries with gold chunk IDs

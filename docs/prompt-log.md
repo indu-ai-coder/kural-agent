@@ -47,3 +47,43 @@ How prompts evolved: runtime prompts (`/prompts`) and Claude Code task prompts (
 - Changed vs previous version: new prompt files `live_system_v2`, `corpus_generator_v2`, `chunk_enricher_v2`, `eval_judge_v2` (v1 files kept). v1 → v2 diff: plant maintenance → telecom field service; new tools and post-check rule in the Live prompt; `asset_ids` → `service_tags` + `cabinet_ids` in the enricher; judge adds `fix_reported_honestly` and `privacy_ok`. `PROMPT_LIVE_SYSTEM` default → `live_system_v2`.
 - Measured effect: n/a (no code yet). JSON/YAML contracts parse; WS schema validates as Draft 2020-12.
 - Human review needed on: fictional operator name "Thendral Connect"; diagnostic thresholds (−27 / −30 dBm, 10 neighbours, 40% DTH signal); remote-fix list and team enum; the dates in `handoff/README.md` are from the original plan and were not changed.
+
+### 2026-11-28 · ARCH-DIAGRAM · Numbered architecture diagram with product icons
+- Prompt given (excerpt): "I want to have better architecture diagram.. with all components mentioned with corresponding logo and it has to be with step numbers".
+- What I (Claude Code) did: downloaded Google's official Google Cloud icon pack (user approved; 2.2 MB zip, kept outside the repo), copied the 6 icons used into `docs/assets/icons/`; wrote `scripts/build_architecture_diagram.py` (stdlib only) that emits a self-contained `docs/assets/architecture.svg` with runtime steps 1–10 and offline step A; rendered `architecture.png` with headless Chrome; added the image and a step table to `docs/architecture.md` §4; replaced slide 7 of the telecom idea deck with the diagram.
+- Key decisions + why: official icons only where Google publishes them (Cloud Run, Firestore, Vertex AI, Identity Platform, Cloud Build, Artifact Registry); Firebase Hosting, Google Sheets and Gemini drawn as generic badges instead of copying brand logos; diagram generated from code so it stays editable.
+- Changed vs previous version: no runtime prompt changed.
+- Measured effect: n/a.
+- Human review needed on: diagram text is small on the slide (zoom or present full-screen); check the step wording matches what the demo will show.
+
+### 2026-11-28 · AGENT-FLOW · Branching agent workflow (intent router → Know / Raise / Fix)
+- Prompt given (excerpt): "why agent workflow sequential based on the task it should bifurcate".
+- What I (Claude Code) did: replaced the linear 8-step process slide (telecom deck, slide 5) with a branching workflow: Speak → intent router (Gemini Live) → three lanes (Know, Raise, Fix) with their own tool chains, a post-check decision on Fix, and chain arrows (Know "not in KB" → Raise; failed fix → Raise). Added the same flow as a Mermaid flowchart in `docs/architecture.md` §5, including the duplicate-SR branch and the guard's "no / unclear → read back again" loop.
+- Key decisions + why: the routing is done by the Live model's tool choice (no extra router LLM, keeping one LLM in the hot path); guard and post-check stay deterministic in code.
+- Changed vs previous version: no runtime prompt changed.
+- Measured effect: n/a.
+- Human review needed on: whether the demo should show all three paths or the hero (Know → Fix → Raise chain).
+
+### 2026-11-28 · DECK-POLISH · Sharper problem statement, detailed architecture steps
+- Prompt given (excerpt): "problem statement is not attractive and architecture steps are not detailed".
+- What I (Claude Code) did: rewrote the cover problem statement as a bold one-line hook ("Customer offline, engineer up a ladder, and the fix buried in an English SOP or a Tamil chat.") plus a short paragraph with the cost (10–15 min per job, repeat visits); added a new slide 8 "Step by step: what happens in one request" (table of steps 1–10, A, B with component/technology and detail); added step B (deploy) to the diagram and the docs step table. The telecom deck now has 13 slides.
+- Key decisions + why: kept the diagram uncluttered and put the detail in a table next to it, so both are readable.
+- Changed vs previous version: no runtime prompt changed.
+- Measured effect: n/a (10–15 min per job is still an estimate from docs/architecture.md §2).
+- Human review needed on: the hook wording and the 10–15 minute figure.
+
+### 2026-11-28 · DECK-AUDIT · Revalidate the deck against Challenge 1; INR-only economics; revenue model
+- Prompt given (excerpt): "revalidate the ppt against problem statement and cost and revenue details are captured correct?" → "can we present every calculation either INR or USD without mixing?" → "Yes, apply them".
+- What I (Claude Code) did: audited every slide against the brief and recomputed all cost/value numbers (arithmetic was correct). Converted the cost slide, `docs/roi.md` and the eval cost target to INR only (₹85 per US dollar, stated once). Added slide 12 "Commercial viability: revenue model and ROI" (value ≈ ₹1.25 crore/month, 12–18× running cost, illustrative ₹2,500 per engineer per month, 60–72% gross margin, pilot plan, unpriced fixed/integration costs). Requirements slide now uses the brief's sub-second latency and adds task completion, grounded answers, language match and cost per query. Slide 2 labels "Target user & setting" and "Operational friction"; slide 5 eyebrow names the action execution path; hero SR priority P2 → P1 (cabinet outage). Deck is now 14 slides.
+- Key decisions + why: one currency so judges can compare cost with value; revenue model marked illustrative because pricing is a business decision.
+- Changed vs previous version: no runtime prompt changed.
+- Measured effect: n/a (all economics are labelled assumptions).
+- Human review needed on: the ₹2,500 price, ₹600 per repeat visit, 5-point first-time-fix gain, 10 min saved per job at ₹300/hr; the template's "Gemini Enterprise" question (we use Gemini on Vertex AI); Team Leader Name still blank.
+
+### 2026-11-28 · POSITIONING · "Real-time, voice-to-voice AI Knowledge & Decision Agent"
+- Prompt given (excerpt): "can we consider as -- real-time, voice-to-voice AI Knowledge & Decision Agent".
+- What I (Claude Code) did: slide 2 title now uses the brief's exact wording; added a "Decide" bullet (path, team, priority, fix vs. SR; engineer approves every action); slide 5 router text says Gemini Live decides the path and tools and the guard decides whether an action may run; README and CLAUDE.md overview use the same phrase.
+- Key decisions + why: the "decision" claim is backed by real behaviour (intent routing, team/priority choice, fix-vs-SR from diagnostics, deterministic post-check), with the human keeping the final yes.
+- Changed vs previous version: no runtime prompt changed.
+- Measured effect: n/a.
+- Human review needed on: none beyond the open items in the DECK-AUDIT entry.
