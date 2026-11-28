@@ -27,3 +27,4 @@ Screenshot naming: `docs/screenshots/E<nn>-<short-name>.png`
 | 23 | Stage 1 | Claude Code + Human | Use case pivot to telecom field engineers; idea deck | docs/submission/Kural-Idea-Submission-Telecom.pptx + decisions.md #21–22 | To capture |
 | 20 | Day 5 | Eval | eval-report.md; prompt v1→v3 effect | Report | Pending |
 | 21 | Day 6 | Demo | Continuous take | Video frames | Pending |
+| 24 | Stage 1 | Claude Code | Numbered architecture diagram with official Google Cloud icons | docs/assets/architecture.png | To capture |

@@ -47,3 +47,27 @@ How prompts evolved: runtime prompts (`/prompts`) and Claude Code task prompts (
 - Changed vs previous version: new prompt files `live_system_v2`, `corpus_generator_v2`, `chunk_enricher_v2`, `eval_judge_v2` (v1 files kept). v1 → v2 diff: plant maintenance → telecom field service; new tools and post-check rule in the Live prompt; `asset_ids` → `service_tags` + `cabinet_ids` in the enricher; judge adds `fix_reported_honestly` and `privacy_ok`. `PROMPT_LIVE_SYSTEM` default → `live_system_v2`.
 - Measured effect: n/a (no code yet). JSON/YAML contracts parse; WS schema validates as Draft 2020-12.
 - Human review needed on: fictional operator name "Thendral Connect"; diagnostic thresholds (−27 / −30 dBm, 10 neighbours, 40% DTH signal); remote-fix list and team enum; the dates in `handoff/README.md` are from the original plan and were not changed.
+
+### 2026-11-28 · ARCH-DIAGRAM · Numbered architecture diagram with product icons
+- Prompt given (excerpt): "I want to have better architecture diagram.. with all components mentioned with corresponding logo and it has to be with step numbers".
+- What I (Claude Code) did: downloaded Google's official Google Cloud icon pack (user approved; 2.2 MB zip, kept outside the repo), copied the 6 icons used into `docs/assets/icons/`; wrote `scripts/build_architecture_diagram.py` (stdlib only) that emits a self-contained `docs/assets/architecture.svg` with runtime steps 1–10 and offline step A; rendered `architecture.png` with headless Chrome; added the image and a step table to `docs/architecture.md` §4; replaced slide 7 of the telecom idea deck with the diagram.
+- Key decisions + why: official icons only where Google publishes them (Cloud Run, Firestore, Vertex AI, Identity Platform, Cloud Build, Artifact Registry); Firebase Hosting, Google Sheets and Gemini drawn as generic badges instead of copying brand logos; diagram generated from code so it stays editable.
+- Changed vs previous version: no runtime prompt changed.
+- Measured effect: n/a.
+- Human review needed on: diagram text is small on the slide (zoom or present full-screen); check the step wording matches what the demo will show.
+
+### 2026-11-28 · AGENT-FLOW · Branching agent workflow (intent router → Know / Raise / Fix)
+- Prompt given (excerpt): "why agent workflow sequential based on the task it should bifurcate".
+- What I (Claude Code) did: replaced the linear 8-step process slide (telecom deck, slide 5) with a branching workflow: Speak → intent router (Gemini Live) → three lanes (Know, Raise, Fix) with their own tool chains, a post-check decision on Fix, and chain arrows (Know "not in KB" → Raise; failed fix → Raise). Added the same flow as a Mermaid flowchart in `docs/architecture.md` §5, including the duplicate-SR branch and the guard's "no / unclear → read back again" loop.
+- Key decisions + why: the routing is done by the Live model's tool choice (no extra router LLM, keeping one LLM in the hot path); guard and post-check stay deterministic in code.
+- Changed vs previous version: no runtime prompt changed.
+- Measured effect: n/a.
+- Human review needed on: whether the demo should show all three paths or the hero (Know → Fix → Raise chain).
+
+### 2026-11-28 · DECK-POLISH · Sharper problem statement, detailed architecture steps
+- Prompt given (excerpt): "problem statement is not attractive and architecture steps are not detailed".
+- What I (Claude Code) did: rewrote the cover problem statement as a bold one-line hook ("Customer offline, engineer up a ladder, and the fix buried in an English SOP or a Tamil chat.") plus a short paragraph with the cost (10–15 min per job, repeat visits); added a new slide 8 "Step by step: what happens in one request" (table of steps 1–10, A, B with component/technology and detail); added step B (deploy) to the diagram and the docs step table. The telecom deck now has 13 slides.
+- Key decisions + why: kept the diagram uncluttered and put the detail in a table next to it, so both are readable.
+- Changed vs previous version: no runtime prompt changed.
+- Measured effect: n/a (10–15 min per job is still an estimate from docs/architecture.md §2).
+- Human review needed on: the hook wording and the 10–15 minute figure.
