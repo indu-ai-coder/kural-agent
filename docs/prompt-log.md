@@ -87,3 +87,11 @@ How prompts evolved: runtime prompts (`/prompts`) and Claude Code task prompts (
 - Changed vs previous version: no runtime prompt changed.
 - Measured effect: n/a.
 - Human review needed on: none beyond the open items in the DECK-AUDIT entry.
+
+### 2026-11-28 · T00 · Python/web project skeleton + CI
+- Prompt given (excerpt): handoff/tasks/00-setup.md "Goal: a runnable, lint-clean, tested skeleton that every later task builds on" ("Start T00 here").
+- What I (Claude Code) did: `pyproject.toml` (Python 3.12, deps from CLAUDE.md §3, ruff config, pytest with `live` marker skipped by default) + `uv.lock`; `kural.shared.{config,logging,prompts,firestore,models}`; package `__init__`s for relay, ops_mock, ingest, eval; 54 tests incl. contract tests (every `.env.example` key ↔ Settings field, every WS `$defs` ↔ model with matching fields/required, every tool in tools.json ↔ args model, every OpenAPI schema ↔ model); `web/` Vite + strict TypeScript + eslint + vitest; `.github/workflows/ci.yml`; `scripts/mix_noise.sh` + `mix_noise.ps1`.
+- Key decisions + why: Strict models (unknown fields rejected) for inputs we control, Lenient models (unknown fields ignored) for LLM tool args and stored docs (decision 23); `Settings.export_emulator_env()` is the single sanctioned write to `os.environ` because the Firestore client only reads the process env; prompt loader accepts `2`, `v2` or `live_system_v2` so `PROMPT_LIVE_SYSTEM` works as-is.
+- Changed vs previous version: no runtime prompt changed.
+- Measured effect: `uv run pytest -q` 54 passed; ruff check + format clean; web lint, 2 tests and build pass. A contract test caught `Service.open_requests` being optional in the model but required in the OpenAPI spec (fixed).
+- Human review needed on: ffmpeg is not installed yet (needed from T02); `uv sync` was once blocked by Windows Smart App Control (succeeded on retry).

@@ -15,7 +15,7 @@ Screenshot naming: `docs/screenshots/E<nn>-<short-name>.png`
 | 9 | S5 | Claude (coach) | 7-day plan with gate and checkpoint | Gantt + tables | To capture |
 | 10 | S6 | Claude (coach) | Handoff package (this repo scaffold) | Repo tree in GitHub | To capture |
 | 11 | Day 0 | GCP / Firebase | Project, APIs, budget alerts, Auth, Hosting | Consoles | Pending |
-| 12 | Day 0 | Claude Code | Scaffold + CI (T00) | Session screenshot + green CI | Pending |
+| 12 | Day 0 | Claude Code | Scaffold + CI (T00) | Session screenshot + green CI | To capture (CI runs once the repo is on GitHub) |
 | 13 | Day 1 | Claude Code + Gemini Live | Spike CLI, replay, tool cycle, barge-in | Terminal + spike-report.md | Pending |
 | 14 | Day 1 | Human | GATE decision | decisions.md row | Pending |
 | 15 | Day 1–2 | Gemini (P-G1) + Human | Corpus generated and reviewed | Before/after diff of a Tamil chat | Pending |

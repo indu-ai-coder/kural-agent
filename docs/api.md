@@ -34,12 +34,15 @@ config = types.LiveConnectConfig(
     tools=[types.Tool(function_declarations=load_tools("contracts/tools.json"))],
     input_audio_transcription=types.AudioTranscriptionConfig(),
     output_audio_transcription=types.AudioTranscriptionConfig(),
-    speech_config=types.SpeechConfig(voice_config=...),          # LIVE_VOICE_NAME if set
+    speech_config=types.SpeechConfig(voice_config=...),  # LIVE_VOICE_NAME if set
     realtime_input_config=types.RealtimeInputConfig(
         automatic_activity_detection=types.AutomaticActivityDetection(
-            silence_duration_ms=settings.vad_silence_ms)),
+            silence_duration_ms=settings.vad_silence_ms
+        )
+    ),
     context_window_compression=types.ContextWindowCompressionConfig(
-        sliding_window=types.SlidingWindow()),
+        sliding_window=types.SlidingWindow()
+    ),
     session_resumption=types.SessionResumptionConfig(handle=resume_handle),
 )
 # send:    session.send_realtime_input(audio=types.Blob(data=pcm, mime_type="audio/pcm;rate=16000"))

@@ -109,7 +109,7 @@ def badge_sheet(x, y):  # Google Sheets (generic badge)
 def sparkle(x, y, s=16, color=BLUE):  # generic AI sparkle
     parts.append(
         f'<path d="M{x} {y - s} Q{x + s * 0.18} {y - s * 0.18} {x + s} {y} '
-        f'Q{x + s * 0.18} {y + s * 0.18} {x} {y + s} Q{x - s * 0.18} {y + s * 0.18} {x - s} {y} '
+        f"Q{x + s * 0.18} {y + s * 0.18} {x} {y + s} Q{x - s * 0.18} {y + s * 0.18} {x - s} {y} "
         f'Q{x - s * 0.18} {y - s * 0.18} {x} {y - s} z" fill="{color}"/>'
     )
 
@@ -126,26 +126,62 @@ def arrow(points, color=MUTED, dash=False, both=False, width=2.2) -> None:
 
 
 def step(n, x, y, label=None, color=BLUE, lx=None, ly=None, anchor="start") -> None:
-    parts.append(f'<circle cx="{x}" cy="{y}" r="15" fill="{color}" stroke="#fff" stroke-width="2"/>')
+    parts.append(
+        f'<circle cx="{x}" cy="{y}" r="15" fill="{color}" stroke="#fff" stroke-width="2"/>'
+    )
     text(x, y + 5.5, str(n), 15, "bold", "#ffffff", "middle")
     if label:
-        text(lx if lx is not None else x + 22, ly if ly is not None else y + 5, label, 13.5,
-             "bold", color, anchor)
+        text(
+            lx if lx is not None else x + 22,
+            ly if ly is not None else y + 5,
+            label,
+            13.5,
+            "bold",
+            color,
+            anchor,
+        )
 
 
 def build() -> str:
     # background is drawn outside the translated group (see the svg string below)
     # ---- column A: engineer, phone app, auth ----
-    card(30, 40, 300, 150, "Field engineer", ["Tamil · Tanglish · English", "street noise, hands busy"],
-         fill=BLUE_T, badge=badge_person)
-    card(30, 250, 300, 230, "Phone web app", ["mic 16 kHz · speaker 24 kHz", "transcript, sources,",
-                                              "action card, latency", "typed fallback"],
-         fill=BLUE_T, badge=badge_phone)
+    card(
+        30,
+        40,
+        300,
+        150,
+        "Field engineer",
+        ["Tamil · Tanglish · English", "street noise, hands busy"],
+        fill=BLUE_T,
+        badge=badge_person,
+    )
+    card(
+        30,
+        250,
+        300,
+        230,
+        "Phone web app",
+        [
+            "mic 16 kHz · speaker 24 kHz",
+            "transcript, sources,",
+            "action card, latency",
+            "typed fallback",
+        ],
+        fill=BLUE_T,
+        badge=badge_phone,
+    )
     badge_globe(268, 262)
     text(286, 318, "Firebase", 11, color="#e65100", anchor="middle")
     text(286, 332, "Hosting", 11, color="#e65100", anchor="middle")
-    card(30, 545, 300, 115, "Firebase Auth", ["Google sign-in · ID token", "(Identity Platform)"],
-         ic="identity_platform")
+    card(
+        30,
+        545,
+        300,
+        115,
+        "Firebase Auth",
+        ["Google sign-in · ID token", "(Identity Platform)"],
+        ic="identity_platform",
+    )
 
     # ---- column B: relay container ----
     rect(420, 40, 580, 620, "#ffffff", BLUE, r=18)
@@ -168,23 +204,68 @@ def build() -> str:
             text(cx + 16, cy + 66 + j * 22, line, 14, color=MUTED)
 
     # ---- column C: Gemini Live, embeddings, Firestore ----
-    card(1100, 40, 300, 150, "Gemini Live", ["native audio, Vertex AI", "hears, reasons, calls tools,",
-                                            "speaks back"], fill=BLUE_T, ic="vertexai")
+    card(
+        1100,
+        40,
+        300,
+        150,
+        "Gemini Live",
+        ["native audio, Vertex AI", "hears, reasons, calls tools,", "speaks back"],
+        fill=BLUE_T,
+        ic="vertexai",
+    )
     sparkle(1376, 64, 12)
-    card(1100, 250, 300, 120, "Vertex AI embeddings", ["multilingual, one batch", "for both queries"],
-         ic="vertexai")
-    card(1100, 430, 300, 230, "Firestore", ["vector index on kb_chunks", "pending_actions (guard)",
-                                           "sessions, turns, metrics", "mock data for ops-mock"],
-         ic="firestore")
+    card(
+        1100,
+        250,
+        300,
+        120,
+        "Vertex AI embeddings",
+        ["multilingual, one batch", "for both queries"],
+        ic="vertexai",
+    )
+    card(
+        1100,
+        430,
+        300,
+        230,
+        "Firestore",
+        [
+            "vector index on kb_chunks",
+            "pending_actions (guard)",
+            "sessions, turns, metrics",
+            "mock data for ops-mock",
+        ],
+        ic="firestore",
+    )
 
     # ---- column D: ops-mock, Sheets ----
-    card(1470, 40, 290, 250, "Network Ops API", ["ops-mock on Cloud Run", "services · diagnostics",
-                                                "remote fixes · van stock", "service requests",
-                                                "(mock: no real network)"],
-         fill=AMBER_T, ic="cloud_run")
-    card(1470, 360, 290, 150, "Google Sheets", ["ServiceRequests tab", "VanStock tab",
-                                               "real backend (phase 2)"],
-         fill=GREEN_T, badge=badge_sheet)
+    card(
+        1470,
+        40,
+        290,
+        250,
+        "Network Ops API",
+        [
+            "ops-mock on Cloud Run",
+            "services · diagnostics",
+            "remote fixes · van stock",
+            "service requests",
+            "(mock: no real network)",
+        ],
+        fill=AMBER_T,
+        ic="cloud_run",
+    )
+    card(
+        1470,
+        360,
+        290,
+        150,
+        "Google Sheets",
+        ["ServiceRequests tab", "VanStock tab", "real backend (phase 2)"],
+        fill=GREEN_T,
+        badge=badge_sheet,
+    )
 
     # ---- bottom strip: offline build and data ----
     rect(30, 720, 1730, 115, GREY_T, LINE, r=14, dash=True)
@@ -202,34 +283,42 @@ def build() -> str:
     text(560, 802, "Recall@5, voice replay, Gemini Pro judge", 13.5, color=MUTED)
 
     # ---- runtime arrows with step numbers ----
-    arrow([(180, 190), (180, 248)], BLUE)                     # 1 speak
+    arrow([(180, 190), (180, 248)], BLUE)  # 1 speak
     step(1, 180, 220, "Speak (Tanglish)", lx=202)
-    arrow([(330, 330), (418, 330)], BLUE)                     # 2 WSS
+    arrow([(330, 330), (418, 330)], BLUE)  # 2 WSS
     step(2, 374, 310, "WSS audio", lx=374, ly=290, anchor="middle")
     text(374, 352, "+ ID token", 12.5, color=MUTED, anchor="middle")
-    arrow([(418, 602), (332, 602)], MUTED, dash=True)         # 3 verify token
+    arrow([(418, 602), (332, 602)], MUTED, dash=True)  # 3 verify token
     step(3, 374, 602, "Verify", lx=374, ly=580, anchor="middle")
-    arrow([(1002, 100), (1098, 100)], BLUE, both=True)        # 4 Live
+    arrow([(1002, 100), (1098, 100)], BLUE, both=True)  # 4 Live
     step(4, 1050, 100, "Live audio", lx=1050, ly=78, anchor="middle")
     text(1050, 128, "+ tool calls", 12.5, color=MUTED, anchor="middle")
-    arrow([(1002, 310), (1098, 310)], MUTED)                  # 5 embed
+    arrow([(1002, 310), (1098, 310)], MUTED)  # 5 embed
     step(5, 1050, 310, "Embed", lx=1050, ly=288, anchor="middle")
-    arrow([(1002, 470), (1098, 470)], MUTED)                  # 6 KNN
+    arrow([(1002, 470), (1098, 470)], MUTED)  # 6 KNN
     step(6, 1050, 470, "KNN + RRF", lx=1050, ly=448, anchor="middle")
     arrow([(960, 40), (960, -18), (1615, -18), (1615, 38)], MUTED)  # 7 reads
     step(7, 1060, -18, "Reads: service, diagnostics, stock, open SRs", lx=1082, ly=-26)
-    arrow([(1002, 600), (1098, 600)], AMBER)                  # 8 propose
+    arrow([(1002, 600), (1098, 600)], AMBER)  # 8 propose
     step(8, 1050, 600, "Propose", color=AMBER, lx=1050, ly=578, anchor="middle")
     text(1050, 628, "read-back", 12.5, color=MUTED, anchor="middle")
     arrow([(960, 660), (960, 682), (1615, 682), (1615, 512)], AMBER)  # 9 execute → Sheets
     arrow([(1615, 682), (1780, 682), (1780, 165), (1762, 165)], AMBER)  # 9 execute → ops-mock
-    step(9, 1440, 682, "“Sari, confirm” → guard → SR to Sheets / remote fix to Network Ops API",
-         color=AMBER, lx=1440, ly=706, anchor="middle")
-    arrow([(418, 430), (332, 430)], GREEN)                    # 10 reply
+    step(
+        9,
+        1440,
+        682,
+        "“Sari, confirm” → guard → SR to Sheets / remote fix to Network Ops API",
+        color=AMBER,
+        lx=1440,
+        ly=706,
+        anchor="middle",
+    )
+    arrow([(418, 430), (332, 430)], GREEN)  # 10 reply
     step(10, 374, 430, "Reply", color=GREEN, lx=374, ly=408, anchor="middle")
     text(374, 458, "audio, sources", 12, color=MUTED, anchor="middle")
     text(374, 474, "post-check", 12, color=MUTED, anchor="middle")
-    arrow([(1130, 720), (1130, 662)], MUTED, dash=True)       # A ingest → Firestore
+    arrow([(1130, 720), (1130, 662)], MUTED, dash=True)  # A ingest → Firestore
     step("A", 1130, 702, "Ingest → kb_chunks", color=MUTED, lx=1108, ly=707, anchor="end")
 
     defs = (
