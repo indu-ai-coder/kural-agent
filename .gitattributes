@@ -1,0 +1,6 @@
+# Normalise text files; keep shell scripts LF so they run in Git Bash, Cloud Shell and CI
+* text=auto
+*.sh text eol=lf
+*.png binary
+*.pptx binary
+*.zip binary
