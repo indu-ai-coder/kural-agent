@@ -4,7 +4,7 @@
 > Claude Code reads this file automatically. Read it fully before starting any task.
 
 ## 1. Overview
-Kural is a real-time, voice-to-voice agent for **telecom field engineers** of "Thendral Connect", a fictional broadband and DTH operator in Tamil Nadu (Chennai South zone, `CHS`). An engineer fixing fibre broadband (FTTH), home Wi-Fi or DTH TV at a customer's home, a street cabinet or a pole has their hands busy, is often in street noise or a van, and speaks **Tamil, Tanglish or English**. Kural covers three use cases (decisions 21–22):
+Kural is a real-time, voice-to-voice **AI Knowledge & Decision Agent** (the Challenge 1 wording) for **telecom field engineers** of "Thendral Connect", a fictional broadband and DTH operator in Tamil Nadu (Chennai South zone, `CHS`). An engineer fixing fibre broadband (FTTH), home Wi-Fi or DTH TV at a customer's home, a street cabinet or a pole has their hands busy, is often in street noise or a van, and speaks **Tamil, Tanglish or English**. Kural covers three use cases (decisions 21–22):
 1. **Know:** understands speech, including mid-sentence interruptions, through the **Gemini Live API (native audio) on Vertex AI**, and retrieves and combines knowledge from SOPs, device manuals, past trouble tickets, NOC/field-team chats and the KMS wiki, **across languages**, answering in the user's language with sources on screen.
 2. **Raise:** creates a **service request (SR)** for a back-office team after a spoken read-back and confirmation.
 3. **Fix:** runs read-only diagnostics and, after confirmation, a **remote fix** through the network operations API; the relay re-checks the service afterwards and Kural reports whether it worked (or proposes an SR).

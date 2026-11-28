@@ -71,3 +71,19 @@ How prompts evolved: runtime prompts (`/prompts`) and Claude Code task prompts (
 - Changed vs previous version: no runtime prompt changed.
 - Measured effect: n/a (10–15 min per job is still an estimate from docs/architecture.md §2).
 - Human review needed on: the hook wording and the 10–15 minute figure.
+
+### 2026-11-28 · DECK-AUDIT · Revalidate the deck against Challenge 1; INR-only economics; revenue model
+- Prompt given (excerpt): "revalidate the ppt against problem statement and cost and revenue details are captured correct?" → "can we present every calculation either INR or USD without mixing?" → "Yes, apply them".
+- What I (Claude Code) did: audited every slide against the brief and recomputed all cost/value numbers (arithmetic was correct). Converted the cost slide, `docs/roi.md` and the eval cost target to INR only (₹85 per US dollar, stated once). Added slide 12 "Commercial viability: revenue model and ROI" (value ≈ ₹1.25 crore/month, 12–18× running cost, illustrative ₹2,500 per engineer per month, 60–72% gross margin, pilot plan, unpriced fixed/integration costs). Requirements slide now uses the brief's sub-second latency and adds task completion, grounded answers, language match and cost per query. Slide 2 labels "Target user & setting" and "Operational friction"; slide 5 eyebrow names the action execution path; hero SR priority P2 → P1 (cabinet outage). Deck is now 14 slides.
+- Key decisions + why: one currency so judges can compare cost with value; revenue model marked illustrative because pricing is a business decision.
+- Changed vs previous version: no runtime prompt changed.
+- Measured effect: n/a (all economics are labelled assumptions).
+- Human review needed on: the ₹2,500 price, ₹600 per repeat visit, 5-point first-time-fix gain, 10 min saved per job at ₹300/hr; the template's "Gemini Enterprise" question (we use Gemini on Vertex AI); Team Leader Name still blank.
+
+### 2026-11-28 · POSITIONING · "Real-time, voice-to-voice AI Knowledge & Decision Agent"
+- Prompt given (excerpt): "can we consider as -- real-time, voice-to-voice AI Knowledge & Decision Agent".
+- What I (Claude Code) did: slide 2 title now uses the brief's exact wording; added a "Decide" bullet (path, team, priority, fix vs. SR; engineer approves every action); slide 5 router text says Gemini Live decides the path and tools and the guard decides whether an action may run; README and CLAUDE.md overview use the same phrase.
+- Key decisions + why: the "decision" claim is backed by real behaviour (intent routing, team/priority choice, fix-vs-SR from diagnostics, deterministic post-check), with the human keeping the final yes.
+- Changed vs previous version: no runtime prompt changed.
+- Measured effect: n/a.
+- Human review needed on: none beyond the open items in the DECK-AUDIT entry.
