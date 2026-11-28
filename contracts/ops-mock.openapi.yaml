@@ -1,0 +1,192 @@
+openapi: 3.1.0
+info:
+  title: Field Ops Systems (mock)
+  version: 2.0.0
+  description: >
+    Mock field-operations backend for the Kural demo (fictional operator "Thendral Connect",
+    Chennai South zone): customer services, read-only network diagnostics, remote fixes,
+    van stock and service requests. Private Cloud Run service; callers authenticate with a
+    Google ID token (IAM invoker). Backed by Firestore collections services, mock_line_state,
+    mock_van_stock, mock_service_requests, mock_remote_actions, mock_idempotency.
+    Customers are identified only by service ID (no names, phone numbers or addresses).
+servers:
+  - url: http://localhost:8081
+paths:
+  /healthz:
+    get:
+      responses: { "200": { description: ok } }
+  /services/{service_id}:
+    get:
+      parameters: [ { name: service_id, in: path, required: true, schema: { type: string } } ]
+      responses:
+        "200": { description: service, content: { application/json: { schema: { $ref: "#/components/schemas/Service" } } } }
+        "404": { description: not found }
+  /services/{service_id}/diagnostics:
+    get:
+      summary: Read-only diagnostics from mock_line_state, flagged with data/seed/diag_rules.json
+      parameters:
+        - { name: service_id, in: path, required: true, schema: { type: string } }
+        - { name: scope, in: query, schema: { type: string, enum: [line, wifi, dth, all], default: all } }
+      responses:
+        "200": { description: diagnostics, content: { application/json: { schema: { $ref: "#/components/schemas/Diagnostics" } } } }
+        "404": { description: unknown service }
+  /services/{service_id}/actions:
+    post:
+      summary: Run a remote fix. Mutates mock_line_state deterministically so a following diagnostics call shows the effect.
+      parameters:
+        - { name: service_id, in: path, required: true, schema: { type: string } }
+        - { name: Idempotency-Key, in: header, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/RemoteActionCreate" } } }
+      responses:
+        "201": { description: done, content: { application/json: { schema: { $ref: "#/components/schemas/RemoteAction" } } } }
+        "200": { description: idempotent replay (same key), content: { application/json: { schema: { $ref: "#/components/schemas/RemoteAction" } } } }
+        "404": { description: unknown service }
+        "422": { description: validation error (action does not fit the service type, bad channel) }
+  /van-stock:
+    get:
+      summary: Search parts by number/name (EN or TA), optionally by compatible service type
+      parameters:
+        - { name: q, in: query, required: true, schema: { type: string } }
+        - { name: service_type, in: query, schema: { type: string, enum: [ftth, dth] } }
+      responses:
+        "200":
+          description: matching items across vans and the zone store (max 5)
+          content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/StockItem" } } } }
+  /service-requests:
+    get:
+      parameters:
+        - { name: service_id, in: query, schema: { type: string } }
+        - { name: cabinet_id, in: query, schema: { type: string } }
+        - { name: status, in: query, schema: { type: string, enum: [open, in_progress, closed] } }
+      responses:
+        "200":
+          description: service requests
+          content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/ServiceRequest" } } } }
+    post:
+      parameters: [ { name: Idempotency-Key, in: header, required: true, schema: { type: string } } ]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/ServiceRequestCreate" } } }
+      responses:
+        "201": { description: created, content: { application/json: { schema: { $ref: "#/components/schemas/ServiceRequest" } } } }
+        "200": { description: idempotent replay, content: { application/json: { schema: { $ref: "#/components/schemas/ServiceRequest" } } } }
+        "422": { description: validation error (unknown service or cabinet, bad team or priority) }
+  /service-requests/{sr_id}:
+    get:
+      parameters: [ { name: sr_id, in: path, required: true, schema: { type: string } } ]
+      responses:
+        "200": { description: service request, content: { application/json: { schema: { $ref: "#/components/schemas/ServiceRequest" } } } }
+        "404": { description: not found }
+components:
+  schemas:
+    Device:
+      type: object
+      required: [device_id, kind, model]
+      properties:
+        device_id: { type: string, example: ONT-88107 }
+        kind: { type: string, enum: [ont, router, mesh, stb, lnb, dish] }
+        model: { type: string, example: GPON dual-band ONT }
+    Service:
+      type: object
+      required: [service_id, service_type, plan, zone, area, cabinet_id, devices, status, open_requests]
+      properties:
+        service_id: { type: string, example: SVC-88107 }
+        service_type: { type: string, enum: [ftth, dth] }
+        plan: { type: string, example: Fibre 300 }
+        zone: { type: string, example: CHS }
+        area: { type: string, example: Velachery }
+        cabinet_id: { type: string, example: CAB-C14 }
+        devices: { type: array, items: { $ref: "#/components/schemas/Device" } }
+        status: { type: string, enum: [active, suspended] }
+        open_requests: { type: integer }
+    Diagnostics:
+      type: object
+      required: [service_id, checked_at, summary_en]
+      properties:
+        service_id: { type: string }
+        checked_at: { type: string, format: date-time }
+        line:
+          type: [object, "null"]
+          properties:
+            ont_status: { type: string, enum: [online, los, offline] }
+            optical_rx_dbm: { type: [number, "null"], example: -19.2 }
+            flag: { type: string, enum: [ok, low_power, los, offline] }
+        wifi:
+          type: [object, "null"]
+          properties:
+            band: { type: string, enum: ["2.4", "5"] }
+            channel: { type: integer }
+            neighbours_on_channel: { type: integer }
+            clients: { type: integer }
+            flag: { type: string, enum: [ok, congested] }
+        dth:
+          type: [object, "null"]
+          properties:
+            signal_quality_pct: { type: integer }
+            entitlement_ok: { type: boolean }
+            stb_error: { type: [string, "null"], example: E-48 }
+            flag: { type: string, enum: [ok, weak_signal, entitlement] }
+        summary_en: { type: string, example: "Line OK; Wi-Fi channel 6 congested (14 neighbours)" }
+    RemoteActionCreate:
+      type: object
+      required: [action, reason_en, created_by]
+      properties:
+        action: { type: string, enum: [reboot_ont, change_wifi_channel, set_wifi_band, resync_dth_entitlement, reprovision_ont] }
+        params:
+          type: object
+          properties:
+            band: { type: string, enum: ["2.4", "5"] }
+            channel: { type: integer }
+        reason_en: { type: string, maxLength: 300 }
+        citations: { type: array, items: { type: string } }
+        created_by: { type: string }
+        source: { type: string, default: kural-voice }
+    RemoteAction:
+      allOf:
+        - $ref: "#/components/schemas/RemoteActionCreate"
+        - type: object
+          required: [action_id, service_id, status, created_at]
+          properties:
+            action_id: { type: string, example: RA-0007 }
+            service_id: { type: string }
+            status: { type: string, enum: [done, failed] }
+            detail: { type: [string, "null"] }
+            created_at: { type: string, format: date-time }
+    StockItem:
+      type: object
+      required: [part_no, name, qty, location]
+      properties:
+        part_no: { type: string, example: PATCH-SCAPC-3M }
+        name: { type: string, example: SC/APC patch cord 3 m }
+        name_ta: { type: string }
+        qty: { type: integer, example: 6 }
+        location: { type: string, example: VAN-07 }
+        compatible_service_types: { type: array, items: { type: string, enum: [ftth, dth] } }
+        lead_time_days: { type: integer }
+    ServiceRequestCreate:
+      type: object
+      required: [team, summary_en, priority, created_by]
+      description: service_id or cabinet_id must be present.
+      properties:
+        service_id: { type: [string, "null"] }
+        cabinet_id: { type: [string, "null"] }
+        team: { type: string, enum: [fibre, noc, dth, cpe] }
+        summary_en: { type: string, maxLength: 300 }
+        summary_user_lang: { type: [string, "null"], maxLength: 300 }
+        priority: { type: string, enum: [P1, P2, P3, P4] }
+        parts: { type: array, items: { type: object, required: [part_no, qty], properties: { part_no: { type: string }, qty: { type: integer } } } }
+        citations: { type: array, items: { type: string } }
+        created_by: { type: string }
+        source: { type: string, default: kural-voice }
+    ServiceRequest:
+      allOf:
+        - $ref: "#/components/schemas/ServiceRequestCreate"
+        - type: object
+          required: [sr_id, status, created_at, url]
+          properties:
+            sr_id: { type: string, example: SR-20418 }
+            status: { type: string, enum: [open, in_progress, closed] }
+            created_at: { type: string, format: date-time }
+            url: { type: string, description: "Deep link shown on the action card (mock UI route)" }

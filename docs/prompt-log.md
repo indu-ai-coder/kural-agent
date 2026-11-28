@@ -16,11 +16,11 @@ How prompts evolved: runtime prompts (`/prompts`) and Claude Code task prompts (
 ## Key prompts to track (v1 → final)
 | Prompt | File | v1 date | Current | What to measure |
 |---|---|---|---|---|
-| Live system instruction | prompts/live_system_v*.md | 2026-11-25 | v1 | language match, grounded %, unconfirmed writes, avg reply length |
-| `search_knowledge` tool description | contracts/tools.json | 2026-11-23 | v1 | query_en quality, Recall@5 |
-| Corpus generator | prompts/corpus_generator_v*.md | 2026-11-23 | v1 | review edits per file, Tamil naturalness |
-| Chunk enricher | prompts/chunk_enricher_v*.md | 2026-11-24 | v1 | Recall@5 for English queries on Tamil chunks |
-| Eval judge | prompts/eval_judge_v*.md | 2026-11-27 | v1 | agreement with human spot-checks |
+| Live system instruction | prompts/live_system_v*.md | 2026-11-25 | v2 (telecom) | language match, grounded %, unconfirmed writes, avg reply length |
+| `search_knowledge` tool description | contracts/tools.json | 2026-11-23 | v2.0.0 (telecom) | query_en quality, Recall@5 |
+| Corpus generator | prompts/corpus_generator_v*.md | 2026-11-23 | v2 (telecom) | review edits per file, Tamil naturalness |
+| Chunk enricher | prompts/chunk_enricher_v*.md | 2026-11-24 | v2 (telecom) | Recall@5 for English queries on Tamil chunks |
+| Eval judge | prompts/eval_judge_v*.md | 2026-11-27 | v2 (telecom) | agreement with human spot-checks |
 
 ---
 
@@ -31,3 +31,19 @@ How prompts evolved: runtime prompts (`/prompts`) and Claude Code task prompts (
 - What happened: requirements (33 rows incl. SE-1..8), Baseline v1 (Tamil/Tanglish + English, manufacturing maintenance), Option B scored 31/35, architecture, 7-day plan, this handoff package.
 - Key decisions: Cloud Run relay holds the Live session; deterministic confirmation guard; dual-query retrieval; Day-1 gate.
 - Human decisions: judging criteria, 1-week scope, mock→real backend, recorded demo, Tamil + English, approved Option B.
+
+### 2026-11-28 · STAGE1-DECK · Idea-submission deck, pivot to telecom field engineers
+- Prompt given (excerpt): "I need to submit the idea in attached ppt format" → "will it have unique USP" → "is wireframe really the potential screenshot?" → "why do we keep shop floor use case … telecom … field engineers … one use case to get knowledge from company document or wiki, one to raise SR, other to fix issue through calling an API — agent workflow can be proposed".
+- What I (Claude Code) did: filled the organiser's 12-slide template (python-pptx, run through an ephemeral `uv --with` env; no repo dependency added). Shop-floor version: `docs/submission/Kural-Idea-Submission-v2.pptx`. Telecom version: `docs/submission/Kural-Idea-Submission-Telecom.pptx` with three use cases (Know / Raise / Fix), an agentic diagnose → fix → verify flow, a proposed 8-tool set, a wireframe aligned to the T16 UI spec, and telecom unit economics.
+- Key decisions + why: target user changed to telecom field engineers (see decisions.md #21); USP rewritten around user-visible value (Tanglish voice, Tamil chats as a cited source, confirmed actions) with engineering points moved to the agent-design slide; wireframe follows T16 so the demo will match.
+- Changed vs previous version: no runtime prompt changed.
+- Measured effect: n/a (all cost/ROI figures on the slides are labelled assumptions).
+- Human review needed on: Team Leader Name (left blank); problem-statement wording; ROI assumptions (₹600 per repeat visit, 5-pt first-time-fix gain); the proposed telecom tools are not yet in `contracts/` — repo docs, contracts, scenarios and prompts still describe the CHN-1 plant.
+
+### 2026-11-28 · PIVOT-REPO · Re-scope repo to telecom field engineers (Know / Raise / Fix)
+- Prompt given (excerpt): "Yes, update repo" (follow-up to the telecom deck: update docs, contracts and scenarios to the telecom use case).
+- What I (Claude Code) did: rewrote `contracts/tools.json` (v2.0.0, 8 tools), `tools_stretch.json`, `data-models.md`, renamed `plant-mock.openapi.yaml` → `ops-mock.openapi.yaml` (services, diagnostics, remote fixes, van stock, SRs) and `src/kural/plant_mock/` → `ops_mock/`; WS schema 1.2.0 (`ready.backends`, new action types, `post_check`); CLAUDE.md §1–2, 4–6, 8–9; `.env.example`; architecture, roi, api, prompt-flow, tool-usage, eval-report, evidence-log, README; handoff README, tasks 00–05, mock-data spec, deploy and verification prompts; `scenarios.example.yaml` (S01 LOS→SR, S02 Wi-Fi remote fix, S03 DTH E-48, S19 unanswerable).
+- Key decisions + why (decision 22): remote-fix verification is done **in code** by the guard (`diagnose` right after `execute` → `post_check`) instead of trusting the model; customers identified only by service ID (privacy); part reservation dropped (van stock is read-only); env vars renamed to match the domain (`SR_BACKEND`, `STOCK_BACKEND`, `NETOPS_BACKEND`, `OPS_MOCK_*`, `SHEETS_SR_RANGE`, `SHEETS_STOCK_RANGE`).
+- Changed vs previous version: new prompt files `live_system_v2`, `corpus_generator_v2`, `chunk_enricher_v2`, `eval_judge_v2` (v1 files kept). v1 → v2 diff: plant maintenance → telecom field service; new tools and post-check rule in the Live prompt; `asset_ids` → `service_tags` + `cabinet_ids` in the enricher; judge adds `fix_reported_honestly` and `privacy_ok`. `PROMPT_LIVE_SYSTEM` default → `live_system_v2`.
+- Measured effect: n/a (no code yet). JSON/YAML contracts parse; WS schema validates as Draft 2020-12.
+- Human review needed on: fictional operator name "Thendral Connect"; diagnostic thresholds (−27 / −30 dBm, 10 neighbours, 40% DTH signal); remote-fix list and team enum; the dates in `handoff/README.md` are from the original plan and were not changed.

@@ -28,7 +28,7 @@ The spike code is throwaway-quality but must be **honest about measurements**. R
 
 **Context:** T01 exists. For a fair model comparison we need repeatable inputs: WAV clips in `spike/audio/` plus noise files.
 
-**Goal:** `uv run python spike/live_cli.py --mode replay --audio spike/audio --noise spike/audio/noise_plant.wav --snr 10 --model <id>` streams each clip in real time (20 ms frames, real-time pacing), then about 1.5 s of silence, records the agent's audio and transcript, and writes `spike/out/<model>_<timestamp>.csv`.
+**Goal:** `uv run python spike/live_cli.py --mode replay --audio spike/audio --noise spike/audio/noise_street.wav --snr 10 --model <id>` streams each clip in real time (20 ms frames, real-time pacing), then about 1.5 s of silence, records the agent's audio and transcript, and writes `spike/out/<model>_<timestamp>.csv`.
 
 **Files:** extend `spike/live_cli.py`; `spike/replay.py`; `spike/mix.py` (numpy mixing at a target SNR; or call `scripts/mix_noise.sh`).
 
@@ -44,7 +44,7 @@ The spike code is throwaway-quality but must be **honest about measurements**. R
 **Context:** T01/T02 exist. We must prove function calling works inside a Live audio session, and measure barge-in.
 
 **Goal**
-1. Register `search_knowledge` from `contracts/tools.json` (only that one). When called, log the args (`query_original`, `query_en`) and return canned results: three chunks for the S01 hero scenario (SOP-M12 EN safety + checks, a Tamil night-shift chat, ticket TCK-0817). Hard-code them in `spike/canned.py`, following `data/spec/scenarios.example.yaml`.
+1. Register `search_knowledge` from `contracts/tools.json` (only that one). When called, log the args (`query_original`, `query_en`) and return canned results: three chunks for the S01 hero scenario (SOP-FTTH-07 EN safety + LOS checks, the Tamil NOC night-shift chat about cabinet CAB-C14, ticket TKT-5521). Hard-code them in `spike/canned.py`, following `data/spec/scenarios.example.yaml`.
 2. Measure **tool latency** (tool_call received → tool_response sent) and **post-tool TTFA** (tool_response sent → first audio).
 3. `--mode bargein`: play a long question, start a second clip 1.5 s into the agent's reply, measure `interrupted` event time → playback cleared (ms). Repeat 5 times; print p50.
 

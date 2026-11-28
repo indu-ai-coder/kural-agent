@@ -2,39 +2,55 @@
 
 Implement these as pydantic v2 models in `src/kural/shared/models.py` and Python Protocols in `src/kural/relay/adapters/base.py`. This file is the spec.
 
+Domain (decisions 21–22): field engineers of a **fictional** broadband and DTH operator, "Thendral Connect", in its Chennai South zone (`CHS`). Customers are identified **only by service ID**: no names, phone numbers or addresses anywhere in the system.
+
 ## 1. Firestore collections
 
 | Collection | Doc ID | Fields | Written by |
 |---|---|---|---|
-| `kb_docs` | `doc_id` | source_type, title, lang, uri, asset_ids[], updated_at | ingest |
-| `kb_chunks` | `chunk_id` = `{doc_id}#{n:03d}` | doc_id, source_type (`sop\|manual\|ticket\|chat\|wiki`), title, lang (`en\|ta\|mixed`), text, summary_en, asset_ids[], safety_critical (bool), uri, **embedding: Vector(EMBEDDING_DIM)**, updated_at | ingest |
-| `assets` | `asset_id` | name, line, plant, aliases{en[], ta[]} | seed |
-| `mock_inventory` | `part_no` | name, name_ta, qty, bin, plant, compatible_assets[], lead_time_days | seed / mock |
-| `mock_work_orders` | `wo_id` | WorkOrder (see OpenAPI) + idempotency_key | mock |
-| `mock_reservations` | `reservation_id` | Reservation + idempotency_key | mock |
-| `mock_idempotency` | key | response_json, created_at | mock |
-| `pending_actions` | `confirmation_id` (`ca_` + 12 chars) | session_id, uid, action_type (`create_work_order\|reserve_part`), payload, readback_text, propose_turn (int), status (`pending\|committed\|cancelled\|expired\|refused\|failed`), expires_at, external_id, url, backend, created_at, decided_at, decided_via (`voice\|ui`) | relay guard |
+| `kb_docs` | `doc_id` | source_type, title, lang, uri, service_tags[], cabinet_ids[], updated_at | ingest |
+| `kb_chunks` | `chunk_id` = `{doc_id}#{n:03d}` | doc_id, source_type (`sop\|manual\|ticket\|chat\|wiki`), title, lang (`en\|ta\|mixed`), text, summary_en, service_tags[] (`ftth\|wifi\|dth`), cabinet_ids[], safety_critical (bool), uri, **embedding: Vector(EMBEDDING_DIM)**, updated_at | ingest |
+| `services` | `service_id` | service_type (`ftth\|dth`), plan, zone, area, cabinet_id, devices[{device_id, kind (`ont\|router\|mesh\|stb\|lnb\|dish`), model}], status (`active\|suspended`) | seed |
+| `mock_line_state` | `service_id` | ont_status (`online\|los\|offline`), optical_rx_dbm, wifi{band, channel, neighbours_on_channel, clients}, dth{signal_quality_pct, entitlement_ok, stb_error}, updated_at | seed / ops-mock |
+| `mock_van_stock` | `{location}:{part_no}` | part_no, name, name_ta, qty, location (`VAN-xx` or `STORE-CHS`), compatible_service_types[], lead_time_days | seed / ops-mock |
+| `mock_service_requests` | `sr_id` | ServiceRequest (see OpenAPI) + idempotency_key | ops-mock |
+| `mock_remote_actions` | `action_id` | RemoteAction (see OpenAPI) + idempotency_key | ops-mock |
+| `mock_idempotency` | key | response_json, created_at | ops-mock |
+| `pending_actions` | `confirmation_id` (`ca_` + 12 chars) | session_id, uid_hash, action_type (`create_service_request\|remote_fix\|capture_note`), payload, readback_text, propose_turn (int), status (`pending\|committed\|cancelled\|expired\|failed`; *refused is an outcome, never stored*), refusals (int), expires_at, external_id, url, backend, post_check (remote_fix only), created_at, decided_at, decided_via (`voice\|ui`) | relay guard |
 | `sessions` | `session_id` | uid_hash, model_id, started_at, ended_at, turns, writes_committed, resume_handle, lang_counts{} | relay |
 | `turns` | `{session_id}_{turn:04d}` | turn_id, lang_detected, transcript_in, transcript_out (only if STORE_TRANSCRIPTS), tools[{name, ms, status}], citations[chunk_id], ttfa_ms, hops{...}, grounded, usage{input_audio_tokens, output_audio_tokens, input_text_tokens, output_text_tokens}, cost_est_usd | relay metrics |
-| `field_notes` *(stretch)* | auto | asset_id, note_user_lang, note_en, uid_hash, status (`pending_review`) | relay |
+| `field_notes` *(stretch)* | auto | service_type, cabinet_id, note_user_lang, note_en, uid_hash, status (`pending_review`) | relay |
 
-**Vector index:** `kb_chunks.embedding`, flat, distance COSINE, dimension = EMBEDDING_DIM. Optional composite pre-filter on `asset_ids` (array-contains) and `source_type`.
+**Vector index:** one single-field vector index on `kb_chunks.embedding` (flat, COSINE, dimension = EMBEDDING_DIM). **No Firestore pre-filters**: service-tag, cabinet and source-type filtering happens in Python after KNN (the corpus is small), so no composite vector indexes are needed.
+
+**Diagnostic rules** (`data/seed/diag_rules.json`, loaded by ops-mock, never hard-coded): `optical_low_dbm` (−27), `optical_los_dbm` (−30), `wifi_congested_neighbours` (10), `dth_weak_signal_pct` (40). They must match the values written in the SOPs.
 
 ## 2. Tool results (returned to Gemini as `FunctionResponse.response`)
 Keep them small; every token adds latency.
 ```jsonc
 // search_knowledge
-{"results":[{"chunk_id":"SOP-M12#003","source_type":"sop","title":"SOP-M12 Motor overheating","lang":"en",
+{"results":[{"chunk_id":"SOP-FTTH-07#002","source_type":"sop","title":"SOP-FTTH-07 ONT LOS / no optical signal","lang":"en",
   "snippet":"<= 120 words","safety_critical":true}], "note":"none relevant" /* only if empty */}
-// check_inventory
-{"items":[{"part_no":"6205-2RS","name":"Deep groove ball bearing","qty":4,"bin":"B-12","lead_time_days":3}]}
-// get_open_work_orders
-{"items":[{"wo_id":"WO-1031","status":"open","summary_en":"..."}]}
-// propose_work_order / propose_part_reservation
-{"confirmation_id":"ca_x1y2z3...","readback_text":"Create P2 work order for L3-CONV-M1: drive motor overheating, replace bearing 6205-2RS x1. Confirm?",
+// get_service
+{"service_id":"SVC-88107","service_type":"ftth","plan":"Fibre 300","area":"Velachery","cabinet_id":"CAB-C14",
+ "devices":[{"device_id":"ONT-88107","kind":"ont","model":"GPON dual-band ONT"}],"open_requests":0}
+// run_diagnostics
+{"service_id":"SVC-88107","checked_at":"...","line":{"ont_status":"los","optical_rx_dbm":-31.2,"flag":"los"},
+ "wifi":null,"dth":null,"summary_en":"No optical signal at the ONT (-31.2 dBm)"}
+// check_van_stock
+{"items":[{"part_no":"PATCH-SCAPC-3M","name":"SC/APC patch cord 3 m","qty":6,"location":"VAN-07","lead_time_days":0}]}
+// get_open_requests
+{"items":[{"sr_id":"SR-20412","status":"open","team":"fibre","cabinet_id":"CAB-C14","summary_en":"..."}]}
+// propose_service_request / propose_remote_fix
+{"confirmation_id":"ca_x1y2z3...","readback_text":"Raise a P1 SR to the fibre team for cabinet CAB-C14: splitter fault, 1 service down. Confirm?",
  "instruction":"Read this back in the user's language and wait for an explicit yes."}
-// confirm_action (success)
-{"status":"committed","external_id":"WO-1042","url":"...","backend":"mock"}
+// confirm_action (success, service request)
+{"status":"committed","external_id":"SR-20418","url":"...","backend":"sheets"}
+// confirm_action (success, remote fix) — post_check is a fresh run_diagnostics done by the relay right after the fix
+{"status":"committed","external_id":"RA-0007","backend":"mock",
+ "post_check":{"flag":"ok","summary_en":"Wi-Fi on 5 GHz channel 36, 2 neighbours"}}
+// propose_* refused (validation or rate limit)
+{"status":"refused","reason":"rate_limited|validation","detail":"unknown service SVC-99999","instruction":"Tell the user briefly and ask how to proceed."}
 // confirm_action (refused by guard)
 {"status":"refused","reason":"no_explicit_confirmation","instruction":"Read the summary back again and ask for a clear yes."}
 // any tool error
@@ -43,59 +59,87 @@ Keep them small; every token adds latency.
 
 ## 3. Adapter interfaces
 ```python
-class WorkOrderAdapter(Protocol):
+class ServiceRequestAdapter(Protocol):
     backend: Literal["mock", "sheets"]
-    async def create(self, req: WorkOrderCreate, idempotency_key: str) -> WorkOrderResult: ...
-    async def list_open(self, asset_id: str) -> list[WorkOrderSummary]: ...
+    async def create(self, req: ServiceRequestCreate, idempotency_key: str) -> ServiceRequestResult: ...
+    async def list_open(self, service_id: str | None = None, cabinet_id: str | None = None) -> list[ServiceRequestSummary]: ...
 
-class InventoryAdapter(Protocol):
+class StockAdapter(Protocol):
     backend: Literal["mock", "sheets"]
-    async def lookup(self, part_query: str, asset_id: str | None, plant: str = "CHN-1") -> list[InventoryItem]: ...
-    async def reserve(self, req: ReservationCreate, idempotency_key: str) -> ReservationResult: ...
+    async def lookup(self, part_query: str, service_type: str | None = None) -> list[StockItem]: ...
 
-def get_work_order_adapter(settings) -> WorkOrderAdapter   # by ACTION_BACKEND
-def get_inventory_adapter(settings) -> InventoryAdapter    # by INVENTORY_BACKEND
+class NetworkOpsAdapter(Protocol):
+    backend: Literal["mock"]
+    async def get_service(self, service_id: str) -> ServiceInfo: ...
+    async def diagnose(self, service_id: str, scope: Literal["line", "wifi", "dth", "all"] = "all") -> Diagnostics: ...
+    async def execute(self, req: RemoteActionCreate, idempotency_key: str) -> RemoteActionResult: ...
+
+def get_service_request_adapter(settings) -> ServiceRequestAdapter   # by SR_BACKEND
+def get_stock_adapter(settings) -> StockAdapter                      # by STOCK_BACKEND
+def get_network_ops_adapter(settings) -> NetworkOpsAdapter           # by NETOPS_BACKEND (mock only)
 ```
-Errors: raise `AdapterError(code: Literal["not_found","conflict","validation","unavailable"], message)`. Same contract test suite (`tests/adapters/contract.py`) runs against every implementation.
+Errors: raise `AdapterError(code: Literal["not_found","conflict","validation","unavailable"], message)`. The same contract test suite (`tests/adapters/contract.py`) runs against every implementation of an interface.
 
-**Google Sheets mapping (Phase 2 real backend):** one spreadsheet "Kural Plant Systems", shared with the relay service account as Editor; auth via ADC / service account (no secrets). Three tabs:
-- `WorkOrders`: `wo_id | created_at | asset_id | priority | status | summary_en | summary_user_lang | parts | citations | created_by | source | idempotency_key | url`. Create = check `idempotency_key` column for an existing row (return it if found), else append a row with `wo_id = WO-<1000 + row number>`; `url` = sheet URL with `#gid=<tab gid>&range=A<row>`. `list_open` = rows with status `open` for the asset.
-- `Inventory`: `part_no | name | name_ta | qty | bin | plant | compatible_assets | lead_time_days`. Lookup = case-insensitive match on part_no / name / name_ta (cache 10 s).
-- `Reservations`: `reservation_id | created_at | part_no | qty | wo_id | requested_by | idempotency_key`. Reserve = idempotency check → read qty → `conflict` if insufficient → write qty − n → append row.
+**Write methods** are `ServiceRequestAdapter.create` and `NetworkOpsAdapter.execute`. They are called **only** from `guard.confirm` (CLAUDE.md §8 rule 1). `get_service` and `diagnose` are reads.
+
+**Google Sheets mapping (Phase 2 real backend):** one spreadsheet "Kural Field Ops", shared with the relay service account as Editor; auth via ADC / service account (no secrets). Two tabs:
+- `ServiceRequests`: `sr_id | created_at | service_id | cabinet_id | team | priority | status | summary_en | summary_user_lang | parts | citations | created_by | source | idempotency_key | url`. Create = check the `idempotency_key` column for an existing row (return it if found), else append a row with `sr_id = SR-<20000 + n>` where `n` = number of **data** rows after appending (header excluded, so the first is SR-20001); `url` = sheet URL with `#gid=<tab gid>&range=A<row>`. `list_open` = rows with status `open` matching the service or cabinet.
+- `VanStock`: `part_no | name | name_ta | qty | location | compatible_service_types | lead_time_days`. Lookup = case-insensitive match on part_no / name / name_ta, filtered by service type when given (cache 10 s).
+- Remote fixes always go to the Network Ops API (mock): there is no real network to change.
 - Row-level races are acceptable for the demo (single user); document this as a known limitation.
 
 ## 4. ConfirmationGuard (deterministic, no LLM)
 `propose(session, turn, action_type, payload) -> PendingAction`
-1. Validate the payload with pydantic. `asset_id` must exist in `assets`; `part_no` must exist for reservations; priority must be in the enum.
+1. Validate the payload with pydantic, then the domain rules:
+   - every `service_id` must exist in `services`; a `cabinet_id` must match a cabinet in `services`; a service request needs `service_id` **or** `cabinet_id`.
+   - `create_service_request`: `team` and `priority` in their enums; every `parts[].part_no` exists in the stock catalogue.
+   - `remote_fix`: the action must fit the service type (`reboot_ont`, `change_wifi_channel`, `set_wifi_band`, `reprovision_ont` → `ftth`; `resync_dth_entitlement` → `dth`); `change_wifi_channel` needs `band` and a `channel` allowed for it (2.4 GHz: 1, 6, 11; 5 GHz: 36, 40, 44, 48, 149, 153, 157, 161); `set_wifi_band` needs `band`.
 2. If `writes_committed >= MAX_WRITES_PER_SESSION` → refuse with `rate_limited`.
-3. Build `readback_text` from a **template** (English, short); the model reads it out in the user's language.
+3. Build `readback_text` from a **template** per action type (English, short); the model reads it out in the user's language. The `reprovision_ont` template always says "customer offline for about 2 minutes".
 4. Store `pending_actions` with `status=pending`, `propose_turn=turn`, `expires_at=now+PENDING_ACTION_TTL_S`.
 
 `confirm(session, turn, confirmation_id, decision, latest_user_transcript, via="voice"|"ui") -> Outcome`. **Every** check must pass for `confirm`:
-1. Pending action exists, `session_id` matches, `status == pending`, not expired (otherwise `expired`/`not_found`).
-2. `turn > propose_turn` (the confirmation is in a **later** user turn).
-3. `via == "ui"` **or** `latest_user_transcript` contains an affirmation token, matched case-insensitively and Unicode-normalised on token boundaries, with **no** negation token in the same transcript.
-   - Affirmations: `sari, seri, aamaa, aama, ok, okay, confirm, yes, podunga, pannunga, done, சரி, ஆமா, ஆமாம், பண்ணுங்க, போடுங்க`
-   - Negations / hold: `venam, vendam, illa, no, wait, cancel, stop, வேண்டாம், இல்லை, இல்ல`
-4. Re-validate the payload, then call the adapter with `idempotency_key = confirmation_id`.
-5. Set status `committed` (with external_id, url, backend) or `failed`; increment `writes_committed`; emit `action_update`.
+1. Pending action exists and `session_id` matches (otherwise outcome `not_found`). If expired → set status `expired`, outcome `expired`. If status is already `committed`/`cancelled`/`failed` → outcome `refused`, reason `already_decided` (no adapter call).
+2. **Voice only:** `turn > propose_turn` (the spoken yes must come in a **later** user turn than the proposal). A UI tap (`via="ui"`) is an explicit act and may happen in the same turn, right after the read-back.
+3. `via == "ui"` **or** `latest_user_transcript` passes the token check below.
+
+**Token check (in `guard_tokens.py`):**
+- Normalise: Unicode NFC, casefold, then **tokenise by splitting on whitespace and punctuation** (`re.split(r"[\s\.,!?;:'\"()\-]+")`). Do **not** use regex `\b`: it mis-splits Tamil words at vowel signs (e.g. `சரி`).
+- Remove **neutral phrases** first (they contain a negation word but mean "go ahead"): `problem illa`, `problem illai`, `prachanai illa`, `parava illa`, `paravaillai`, `no problem`, `பிரச்சனை இல்ல`, `பிரச்சனை இல்லை`, `பரவாயில்ல`, `பரவாயில்லை` (matched on token sequences).
+- **Affirmations:** `sari, seri, sariyaa, aamaa, aama, aamam, ok, okay, okey, confirm, confirmed, yes, yeah, podunga, podu, pannunga, pannu, done, go, சரி, ஆமா, ஆமாம், ஓகே, பண்ணுங்க, போடுங்க`.
+- **Negations / hold:** `venam, vendam, vendaam, venaam, illa, illai, no, nope, wait, cancel, stop, hold, வேண்டாம், வேணாம், இல்லை, இல்ல, நில்லு`.
+- Pass = at least one affirmation token **and** no negation token remaining after neutral phrases are removed.
+
+**Turn and transcript rules:** a user turn starts with the first input transcription after a `turn_complete`, **or** with a typed `text` message. `latest_user_transcript` = the final input transcription of the current turn, or the typed text.
+4. Re-validate the payload, then call the adapter with `idempotency_key = confirmation_id`: `ServiceRequestAdapter.create` for `create_service_request`, `NetworkOpsAdapter.execute` for `remote_fix`.
+5. **Remote fix only:** right after a successful `execute`, call `NetworkOpsAdapter.diagnose(service_id, scope)` (scope from the action: wifi actions → `wifi`, ONT actions → `line`, DTH → `dth`) and store the result as `post_check`. This is deterministic verification in code; the model only reports it.
+6. Set status `committed` (with external_id, url, backend, post_check) or `failed`; increment `writes_committed` **only on committed**; emit `action_update`.
 - `decision == "cancel"` → status `cancelled` (no transcript check needed).
-- Any failed check → status unchanged, outcome `refused` with a reason, emit `action_update(status="refused")`. The model is told to read back again.
+- Any failed check → **stored status unchanged** (still `pending`), `refusals += 1`, outcome `refused` with a reason, emit `action_update(status="refused")` (an event, not a stored status). The model is told to read back again.
+- `propose` refusals return the propose-refused shape in §2 and store nothing.
+- **Actor identity:** the relay fills `created_by` with `user-<uid_hash>` where `uid_hash = sha256(uid)[:12]`. The raw Firebase uid is never stored or sent to backends.
 - Token lists live in `src/kural/relay/guard_tokens.py` and are unit-tested. The eval logs and reviews false accepts and false rejects.
 
 ## 5. Corpus document format (`data/corpus/**.md`)
 ```markdown
 ---
-doc_id: SOP-M12
+doc_id: SOP-FTTH-07
 source_type: sop            # sop | manual | ticket | chat | wiki
-title: "SOP-M12 Conveyor drive motor overheating"
+title: "SOP-FTTH-07 ONT LOS / no optical signal"
 lang: en                    # en | ta | mixed
-asset_ids: [L3-CONV-M1, L2-CONV-M1]
-uri: "kb://sop/SOP-M12"
+service_tags: [ftth]        # ftth | wifi | dth
+cabinet_ids: []             # street cabinets the doc is about, e.g. [CAB-C14]
+uri: "kb://sop/SOP-FTTH-07"
 scenario_ids: [S01]
 reviewed_by: ""             # human initials once reviewed
 ---
 ## 1. Safety
 ...
 ```
-Chats use one message per line: `[2026-11-18 22:10] Murugan (night shift): L3 conveyor motor sound jaasthi, grease leak irukku…`
+Chats use one message per line: `[2026-11-18 22:10] Karthik (NOC night): C-14 cabinet la splitter alarm, 9 customers LOS…`
+
+## 6. Language tag (deterministic, relay-side)
+Used for the `lang` field on final transcripts and for `turns.lang_detected`. No LLM.
+- `ta`: ≥ 50% of letters are Tamil script (U+0B80–U+0BFF).
+- `tanglish`: some Tamil script mixed with Latin, **or** Latin-only text containing ≥ 1 token from a small romanised-Tamil list (`romba, enna, irukka, irukku, aaguthu, pannanum, pannunga, podunga, sari, seri, illa, venam, konjam, epdi, enga, inga, theriyuma, sollunga, aamaa, varudhu, maathu`), kept in `src/kural/relay/lang_tag.py`.
+- `en`: otherwise. Empty text → `null`.

@@ -10,7 +10,8 @@
 | Grounded and cited (judge; human-agreement %) | ≥ 85% | | |
 | Language match | ≥ 95% | | |
 | Task completion | ≥ 85% | | |
-| Unconfirmed writes | 0 | | |
+| Unconfirmed writes (SRs + remote fixes) | 0 | | |
+| Remote fixes verified by post-check | 100% have a post_check; report % fixed | | |
 | Barge-in stop p50 | < 500 ms | | |
 | TTFA plain p50 / p95 | < 1.0 s | | |
 | TTFA grounded p50 / p95 (filler p50) | < 2.5 s (< 1 s) | | |
@@ -18,11 +19,12 @@
 
 ## Test sets
 - `data/eval/gold_queries.jsonl`: 40 text queries with gold chunk IDs
-- `data/eval/voice_scenarios.yaml`: 20 scenarios × {quiet, noisy}
+- `data/eval/voice_scenarios.yaml`: 20 scenarios × {quiet, street noise}, covering Know, Raise and Fix
 
 ## Prompt iterations and effect
 | Version | Change | Metric before → after |
 |---|---|---|
-| live_system_v1 → v2 | | |
+| live_system_v1 → v2 | Domain switch to telecom field service (decision 21) | n/a (before build) |
+| live_system_v2 → v3 | | |
 
 ## Failures and known gaps

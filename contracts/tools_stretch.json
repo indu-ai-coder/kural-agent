@@ -1,0 +1,36 @@
+{
+  "version": "2.0.0",
+  "notes": "Loaded only when ENABLE_FIELD_NOTES=true (T23).",
+  "function_declarations": [
+    {
+      "name": "capture_field_note",
+      "description": "STRETCH (bonus). PROPOSE saving a field engineer's spoken tip or observation as a field note. Works like propose_*: returns confirmation_id and readback_text; read it back and wait for an explicit yes, then confirm_action. Notes go to a supervisor review queue before they become searchable.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "service_type": {
+            "type": "string",
+            "enum": [
+              "ftth",
+              "wifi",
+              "dth"
+            ]
+          },
+          "cabinet_id": {
+            "type": "string"
+          },
+          "note_user_lang": {
+            "type": "string"
+          },
+          "note_en": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "note_user_lang",
+          "note_en"
+        ]
+      }
+    }
+  ]
+}

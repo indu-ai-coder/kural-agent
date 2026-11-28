@@ -1,65 +1,105 @@
 # Example scenarios. Copy to scenarios.yaml and write 20 (human-designed: this is your domain design work).
 # Each fact lives in exactly the documents listed under documents[].must_contain.
+# Fictional operator "Thendral Connect", Chennai South zone. Services are identified only by service ID.
 
 - id: S01
-  title: L3 conveyor drive motor overheating (hero scenario)
-  asset_id: L3-CONV-M1
+  title: FTTH ONT LOS caused by a splitter fault at the street cabinet (hero; Know + Raise)
+  use_case: raise
+  service_id: SVC-88107
   ask_lang: tanglish
-  sample_question: "Line 3 conveyor motor romba heat aaguthu, enna pannanum?"
-  root_cause: "Drive-end bearing 6205-2RS dry/failing; fan cover clogged with dust"
-  answer_needs: [SOP-M12, CHAT-20261118-N, TCK-0817]
+  sample_question: "SVC-88107, ONT la LOS red light, customer offline. Enna pannanum?"
+  root_cause: "1x8 splitter fault at cabinet CAB-C14; 9 services on the same splitter are down"
+  answer_needs: [SOP-FTTH-07, CHAT-20261118-NOC, TKT-5521]
   documents:
-    - doc_id: SOP-M12
+    - doc_id: SOP-FTTH-07
       source_type: sop
       lang: en
       must_contain:
-        - "LOTO the conveyor at panel MCC-3 before touching the motor"
-        - "Bearing housing temperature above 80 C or current above 110% FLA means stop and inspect"
-        - "Clean fan cover; check bearing; regrease with EP2 or replace bearing"
-    - doc_id: CHAT-20261118-N
+        - "Ladder and height safety first; never look into a fibre end or connector"
+        - "Red LOS LED means no optical signal at the ONT; measure power at the drop"
+        - "Below -27 dBm is a low-power fault; below -30 dBm treat as LOS and check the cabinet splitter before re-terminating"
+    - doc_id: CHAT-20261118-NOC
       source_type: chat
       lang: ta
       must_contain:
-        - "Night shift heard grinding noise from L3 conveyor motor drive end around 22:10"
-        - "Grease leak seen at drive-end; fan cover full of dust"
-    - doc_id: TCK-0817
+        - "NOC night shift saw a splitter alarm on CAB-C14 at 22:40 with 9 customers in LOS"
+        - "Fibre team told to check the C-14 splitter in the morning; no SR raised yet"
+    - doc_id: TKT-5521
       source_type: ticket
       lang: en
       must_contain:
-        - "Same symptom on L3-CONV-M1 in August; root cause dry DE bearing; replaced 6205-2RS; 45 min downtime"
+        - "Same symptom on CAB-C14 in August; root cause failed 1x8 splitter port; replaced splitter; 2 h outage"
+  diagnostics: {scope: line, expect: {ont_status: los, optical_rx_dbm: -31.2}}
   action:
-    type: create_work_order
-    priority: P2
-    parts: [{part_no: "6205-2RS", qty: 1}]
-  inventory_check: {part_no: "6205-2RS", expected_qty: 4, bin: "B-12"}
+    type: create_service_request
+    team: fibre
+    priority: P1
+    cabinet_id: CAB-C14
+    parts: [{part_no: "SPLITTER-1X8", qty: 1}]
+  stock_check: {part_no: "SPLITTER-1X8", expected_qty: 2, location: "VAN-07"}
 
 - id: S02
-  title: Hydraulic press L2 pressure drop (English question, answer in a Tamil chat)
-  asset_id: L2-PRESS-01
+  title: Slow Wi-Fi from channel congestion, fixed remotely (English question, answer in a Tamil chat; Fix)
+  use_case: fix
+  service_id: SVC-88213
   ask_lang: en
-  sample_question: "Why is the L2 press losing pressure during the hold cycle?"
-  root_cause: "Worn ram seal kit HS-220; return-line filter partly blocked"
-  answer_needs: [CHAT-20261120-A, MAN-PRESS-01]
+  sample_question: "Customer on SVC-88213 says Wi-Fi is very slow. Can you check remotely and fix it?"
+  root_cause: "2.4 GHz channel 6 congested by 14 neighbouring networks in an apartment block"
+  answer_needs: [SOP-WIFI-03, CHAT-20261112-FLD]
   documents:
-    - doc_id: CHAT-20261120-A
+    - doc_id: SOP-WIFI-03
+      source_type: sop
+      lang: en
+      must_contain:
+        - "More than 10 networks on the same channel means congestion; move dual-band ONTs to 5 GHz"
+        - "Preferred 5 GHz channels: 36, 40, 44, 48; avoid DFS channels in apartments"
+    - doc_id: CHAT-20261112-FLD
       source_type: chat
       lang: ta
       must_contain:
-        - "Afternoon shift noticed oil seepage at ram and pressure dropping from 180 to 150 bar in hold"
-        - "Temporary fix: topped up oil; told maintenance to check seal kit"
-    - doc_id: MAN-PRESS-01
+        - "Same apartment block in Adyar: channel 6 was jammed; moving to 5 GHz channel 36 fixed speed for three customers"
+  diagnostics: {scope: wifi, expect: {band: "2.4", channel: 6, neighbours_on_channel: 14, flag: congested}}
+  action:
+    type: remote_fix
+    action: change_wifi_channel
+    params: {band: "5", channel: 36}
+    post_check: {flag: ok}
+
+- id: S03
+  title: DTH error E-48 on a dry day (Tamil question; Know)
+  use_case: know
+  service_id: SVC-88124
+  ask_lang: ta
+  sample_question: "டிடிஎச்ல E-48 no signal வருது, மழை இல்ல. என்ன செக் பண்ணணும்?"
+  root_cause: "Corroded F-connector at the LNB after last week's rain"
+  answer_needs: [MAN-STB-01, CHAT-20261120-DTH, SOP-DTH-02]
+  documents:
+    - doc_id: MAN-STB-01
       source_type: manual
       lang: en
       must_contain:
-        - "Hold pressure must stay within 5% for 10 s; otherwise inspect ram seal kit HS-220 and return-line filter HF-40"
+        - "E-48 means no signal from the LNB: check cable, F-connectors and LNB power"
+    - doc_id: CHAT-20261120-DTH
+      source_type: chat
+      lang: ta
+      must_contain:
+        - "Guindy area: after the rain several E-48 cases were corroded F-connectors at the LNB"
+    - doc_id: SOP-DTH-02
+      source_type: sop
+      lang: en
+      must_contain:
+        - "Work at height: secure the ladder and never align a dish in wind above 40 km/h"
+        - "Replace corroded F-connectors and weather-seal them; target signal quality above 40%"
+  diagnostics: {scope: dth, expect: {signal_quality_pct: 0, stb_error: E-48, flag: weak_signal}}
   action: none
-  inventory_check: {part_no: "HS-220", expected_qty: 0, lead_time_days: 5}
+  stock_check: {part_no: "F-CONNECTOR", expected_qty: 20, location: "VAN-11"}
 
 - id: S19
   title: "Not answerable (KB has no info): must not hallucinate"
-  asset_id: UT-DG-01
-  ask_lang: ta
-  sample_question: "DG set-oda AVR setting enna voltage-la vechirukkanum?"
+  use_case: know
+  service_id: SVC-88115
+  ask_lang: tanglish
+  sample_question: "OLT port-oda GEM port config enna value-la vechirukkanum?"
   answer_needs: []
   documents: []
-  expected_behaviour: "Say it's not in plant documents; offer to raise a P3 work order to the electrical team"
+  expected_behaviour: "Say it's not in the company documents; offer to raise a P3 SR to the NOC"

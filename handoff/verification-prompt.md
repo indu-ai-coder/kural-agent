@@ -25,13 +25,14 @@ For each task T00–T24 in `handoff/tasks/`, check every acceptance criterion an
 | FR-5 | Intent | eval intent accuracy |
 | FR-6 | Cross-language retrieval | dual query in retriever; Recall@5 by direction |
 | FR-7/8 | ≥ 3 source types; synthesis | corpus counts; citations events with mixed sources |
-| FR-9a/b | Action via mock; via real backend (Google Sheets) | adapters + contract suite on both |
+| FR-9a/b | Action via mock; via real backend (Google Sheets) | adapters + contract suite on both (SRs, van stock) |
+| FR-9c | Remote fix via network API, verified | NetworkOpsAdapter contract suite; guard post-check test; S02 smoke |
 | FR-10 / NFR-3 | Read-back + confirmation enforced on the server | guard tests; static check that no writes bypass the guard |
 | FR-11/12 | Citations + "how input was understood" visible | UI panels; screenshot |
 | FR-15/16 | Follow-ups; typed fallback | tests / manual |
 | NFR-1 | Latency measured and visible | latency event, overlay, p50/p95 in report |
 | NFR-2 | Noise robustness | noisy eval results |
-| NFR-4/5 | Security / privacy | token verification, IAM least privilege, no secrets (`git grep -nE "(api[_-]?key|secret|token)\s*=\s*['\"][A-Za-z0-9]"`), Firestore rules deny clients, no raw audio stored |
+| NFR-4/5 | Security / privacy | token verification, no customer names/phones/addresses in seed, corpus, logs or Sheets, IAM least privilege, no secrets (`git grep -nE "(api[_-]?key|secret|token)\s*=\s*['\"][A-Za-z0-9]"`), Firestore rules deny clients, no raw audio stored |
 | NFR-6/7 | Observability, cost per query | turns docs; cost in report and roi.md |
 | NFR-8 | Failure handling | reconnect + adapter timeout tests |
 | NFR-9 | Backend switch by config | factory + env |

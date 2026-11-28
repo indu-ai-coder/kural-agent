@@ -1,6 +1,6 @@
-# Kural: a voice agent for shop-floor maintenance (Tamil · Tanglish · English)
+# Kural: a voice agent for telecom field engineers (Tamil · Tanglish · English)
 
-> Real-time, voice-to-voice maintenance assistant built on the **Gemini Live API (native audio) on Vertex AI**, **Cloud Run**, **Firestore vector search** and **Firebase**. It answers from plant knowledge across languages, cites sources, and raises work orders only after a spoken read-back and confirmation.
+> Real-time, voice-to-voice field-service assistant built on the **Gemini Live API (native audio) on Vertex AI**, **Cloud Run**, **Firestore vector search** and **Firebase**. Engineers fixing broadband, Wi-Fi and DTH faults ask in Tamil, Tanglish or English; Kural answers from company knowledge across languages with sources (Know), raises service requests (Raise) and runs verified remote fixes through network APIs (Fix), each action only after a spoken read-back and confirmation.
 
 🚧 *This README is finished on Day 6 (task DOC-1). Sections to fill in:*
 

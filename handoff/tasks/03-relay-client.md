@@ -7,15 +7,17 @@
 
 **Goal:** `kural.relay.main:app` (FastAPI) exposes `GET /healthz` and `WS /ws`. One client WS maps to one Gemini Live session.
 
-**Files:** `src/kural/relay/{main.py,ws_handler.py,live_session.py,auth.py,session_store.py,tools.py}`, `Dockerfile.relay`, `tests/relay/test_ws_handler.py`, `tests/fakes/fake_live.py` (**FakeLiveSession**: scripted server messages, records what was sent).
+**Files:** `src/kural/relay/{main.py,ws_handler.py,live_session.py,auth.py,session_store.py,tools.py,lang_tag.py}`, `Dockerfile.relay`, `tests/relay/test_ws_handler.py`, `tests/fakes/fake_live.py` (**FakeLiveSession**: scripted server messages, records what was sent).
 
 **Behaviour**
 - `auth.verify_id_token(token)` uses firebase-admin; the first message must be `start` within 5 s (close 4408), invalid token closes 4401; origin checked against `ALLOWED_ORIGINS`.
 - `LiveSessionManager`: opens `client.aio.live.connect` with the config in docs/api.md §2 (system instruction from `prompts.load("live_system", PROMPT_LIVE_SYSTEM)`, tools from `contracts/tools.json` via `tools.load_declarations()`), and runs three asyncio tasks: **uplink** (client binary frames → `send_realtime_input` audio; `text` → text input), **downlink** (model audio → client binary; transcripts → `transcript` events; `interrupted` → event; `turn_complete` → event; `tool_call` → dispatcher; `session_resumption_update` → store handle in `sessions`; `go_away` → log), **watchdog** (cancel everything on disconnect).
-- Turn counter: increment on each new user activity (first input transcription after a `turn_complete`). Track `last_user_transcript` per turn (needed by the guard).
+- Turn counter and transcript rules exactly as `contracts/data-models.md §4 (Turn and transcript rules)`: a typed `text` message also starts a turn and becomes that turn's user transcript. Tag final transcripts with `lang` via `lang_tag.py` (§6).
+- Forward every `session_resumption_update` to the client as `resume_update`, include the latest handle in `ready` on resume, and send `go_away` when the Live session signals it (T21 builds the client reconnect on top).
+- Load only `contracts/tools.json`; load `contracts/tools_stretch.json` too only when `ENABLE_FIELD_NOTES=true`.
 - Tool dispatch interface: `ToolDispatcher.handle(fc, ctx) -> dict` (implemented in T11; for now a stub returning `{"error":"not_implemented"}`), and always reply with `send_tool_response` including the function call `id`.
 - `sessions` doc created at `ready` and closed on disconnect.
-- Send `ready` with `session_id`, `model_id`, `action_backend`.
+- Send `ready` with `session_id`, `model_id`, `backends` ({sr, stock, netops}).
 
 **Acceptance:** with FakeLiveSession: start → ready; audio frames forwarded; model audio relayed as binary; interrupted relayed; a tool call is answered with the matching id; bad token → 4401. A manual local run with the real model works from a simple Python WS client (`scripts/ws_cli.py`, which streams a WAV and plays the reply).
 
@@ -24,45 +26,50 @@
 **Do not:** block the event loop; keep conversation state only in memory beyond the socket lifetime (handles and metrics go to Firestore); put prompt text in Python.
 
 ---
-## T11 · R-2 · Tool dispatcher: knowledge, inventory, open WOs
+## T11 · R-2 · Tool dispatcher: knowledge, service, diagnostics, stock, open SRs
 
 **Context:** T06 retriever and T09 adapters exist. Tool result shapes: `contracts/data-models.md §2`.
 
-**Goal:** `ToolDispatcher` routes `search_knowledge`, `check_inventory`, `get_open_work_orders` (writes come in T12), validates args with pydantic, times each call, emits `tool` and `citations` events to the client, and returns compact results.
+**Goal:** `ToolDispatcher` routes `search_knowledge`, `get_service`, `run_diagnostics`, `check_van_stock`, `get_open_requests` (writes come in T12), validates args with pydantic, times each call, emits `tool` and `citations` events to the client, and returns compact results.
 
-**Files:** `src/kural/relay/dispatcher.py`, `src/kural/relay/tool_handlers/{knowledge.py,inventory.py,work_orders.py}`, `tests/relay/test_dispatcher.py`.
+**Files:** `src/kural/relay/dispatcher.py`, `src/kural/relay/tool_handlers/{knowledge.py,service.py,diagnostics.py,stock.py,requests.py}`, `tests/relay/test_dispatcher.py`.
 
 **Details:** unknown tool / invalid args → `{"error":"invalid_arguments","instruction":"..."}` (never raise into the Live loop); per-tool timeout 3 s; `citations` event includes every returned chunk; record `citations[chunk_id]` and timings on the turn context; empty retrieval → `{"results":[],"note":"none relevant"}`.
 
-**Acceptance:** with fakes: each tool returns the contract shape; citations event emitted; timeout produces the error shape. Local real run: the hero question gives a grounded Tamil answer with 2+ citations on screen (or in the ws_cli log).
+**Acceptance:** with fakes: each tool returns the contract shape; citations event emitted; timeout produces the error shape. Local real run: the hero question gives a grounded Tanglish answer with 2+ citations on screen (or in the ws_cli log), and "remote-a check pannu" returns the LOS diagnostics.
 
-**Do not:** call adapters' write methods here.
+**Do not:** call adapters' write methods (`ServiceRequestAdapter.create`, `NetworkOpsAdapter.execute`) here; never put customer names or phone numbers in tool results.
 
 ---
 ## T12 · R-3 · ConfirmationGuard + propose/confirm tools
 
 **Context:** Safety-critical. The spec is **exactly** `contracts/data-models.md §4`. CLAUDE.md §8 rule 1.
 
-**Goal:** `src/kural/relay/guard.py` (`ConfirmationGuard.propose / confirm / expire_stale`), `guard_tokens.py`, handlers for `propose_work_order`, `propose_part_reservation`, `confirm_action`; `ui_decision` messages from the client go through the **same** `confirm` path with `via="ui"`.
+**Goal:** `src/kural/relay/guard.py` (`ConfirmationGuard.propose / confirm / expire_stale`), `guard_tokens.py`, handlers for `propose_service_request`, `propose_remote_fix`, `confirm_action`; `ui_decision` messages from the client go through the **same** `confirm` path with `via="ui"`.
 
 **Files:** `src/kural/relay/guard.py`, `src/kural/relay/guard_tokens.py`, `src/kural/relay/tool_handlers/actions.py`, `tests/relay/test_guard.py`, `tests/relay/test_guard_tokens.py`.
 
-**Details:** pending actions persisted in Firestore inside transactions (status changes are atomic); `readback_text` built from templates per action type; emit `action_update` on every state change; `expire_stale` runs on each confirm and on a 30 s timer per session.
+**Details:** pending actions persisted in Firestore inside transactions (status changes are atomic); `readback_text` built from templates per action type (the `reprovision_ont` template always warns about ~2 minutes offline); after a committed `remote_fix` the guard runs `diagnose` and stores/returns `post_check` (data-models §4 step 5); emit `action_update` on every state change; `expire_stale` runs on each confirm and on a 30 s timer per session.
 
 **Tests (write first):**
 - happy path voice (`"sari, podunga"` in a later turn) → committed, adapter called once with key = confirmation_id
-- same turn as propose → refused
+- remote fix committed → `diagnose` called once after `execute`; `post_check` in the tool result and in `action_update`
+- domain validation: unknown service → propose refused (`validation`); `resync_dth_entitlement` on an FTTH service → refused; `change_wifi_channel` with channel 13 on 2.4 GHz → refused; SR without service_id or cabinet_id → refused
+- voice yes in the same turn as propose → refused; **UI confirm in the same turn → committed**
 - no affirmation ("hmm", "what?") → refused
 - affirmation + negation ("ok wait venam") → refused
 - Tamil script affirmation (`சரி`) → committed
-- expired → expired; other session's id → not_found; already committed → refused (no second adapter call)
+- expired → expired; other session's id → not_found; already committed → refused `already_decided` (no second adapter call); stored status stays `pending` after a refusal (refused is never stored)
 - cancel → cancelled, no adapter call
 - UI confirm → committed without a transcript
-- MAX_WRITES_PER_SESSION reached → refused rate_limited
+- MAX_WRITES_PER_SESSION reached → propose returns the propose-refused shape (`rate_limited`), nothing stored; failed writes don't count toward the limit
+- "problem illa, podunga" → committed (neutral phrase); "illai, venam" → refused; `ஓகே` → committed
+- typed text "ok confirm" in a later turn → committed
+- `created_by` sent to the adapter is `user-<12-char hash>`, never the raw uid
 - adapter failure → failed, emits action_update(failed), model gets the error shape
-- token matcher: word boundaries ("okay" yes; "book" no), Unicode normalisation
+- token matcher: whitespace/punctuation tokenisation, **no `\b` regex** ("okay" yes; "book" no; `சரி` intact), NFC normalisation
 
-**Acceptance:** all tests pass; there is **no** call path to adapter writes outside `guard.confirm` (add a test that greps the source for adapter `.create(`/`.reserve(` calls outside guard.py and the adapters).
+**Acceptance:** all tests pass; there is **no** call path to adapter writes outside `guard.confirm` (add a test that greps the source for adapter `.create(` / `.execute(` calls outside guard.py and the adapters).
 
 **Do not:** use an LLM in the guard; loosen the rules to make demos easier.
 

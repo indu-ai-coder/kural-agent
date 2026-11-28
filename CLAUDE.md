@@ -1,14 +1,15 @@
-# CLAUDE.md: Kural Voice Maintenance Agent
+# CLAUDE.md: Kural Voice Field-Service Agent
 
 > "Kural" (குரல்) means "voice" in Tamil. This is a PromptWars / Build with AI hackathon entry.
 > Claude Code reads this file automatically. Read it fully before starting any task.
 
 ## 1. Overview
-Kural is a real-time, voice-to-voice agent for **maintenance technicians on the shop floor** at CHN-1, a fictional auto-components plant near Chennai. A technician has their hands busy, is in a noisy place, and speaks **Tamil, Tanglish or English**. Kural:
-1. understands speech, including mid-sentence interruptions, through the **Gemini Live API (native audio) on Vertex AI**,
-2. retrieves and combines plant knowledge from SOPs, manuals, past tickets, shift-handover chats and the wiki, **across languages**,
-3. answers in the user's language and cites its sources on screen,
-4. **runs confirmed actions** (create a work order, check or reserve spare parts) through adapters: a mock API first, then **Google Sheets** as the real system (work orders + inventory).
+Kural is a real-time, voice-to-voice agent for **telecom field engineers** of "Thendral Connect", a fictional broadband and DTH operator in Tamil Nadu (Chennai South zone, `CHS`). An engineer fixing fibre broadband (FTTH), home Wi-Fi or DTH TV at a customer's home, a street cabinet or a pole has their hands busy, is often in street noise or a van, and speaks **Tamil, Tanglish or English**. Kural covers three use cases (decisions 21–22):
+1. **Know:** understands speech, including mid-sentence interruptions, through the **Gemini Live API (native audio) on Vertex AI**, and retrieves and combines knowledge from SOPs, device manuals, past trouble tickets, NOC/field-team chats and the KMS wiki, **across languages**, answering in the user's language with sources on screen.
+2. **Raise:** creates a **service request (SR)** for a back-office team after a spoken read-back and confirmation.
+3. **Fix:** runs read-only diagnostics and, after confirmation, a **remote fix** through the network operations API; the relay re-checks the service afterwards and Kural reports whether it worked (or proposes an SR).
+
+Actions go through adapters: a mock API first, then **Google Sheets** as the real system for service requests and van stock. Remote fixes always use the mock Network Ops API (there is no real network). Customers are identified **only by service ID**: no names, phone numbers or addresses anywhere.
 
 Judging covers a working video demo, detailed docs, a LinkedIn post and **this repo**. Code quality and docs count.
 
@@ -16,8 +17,8 @@ Judging covers a working video demo, detailed docs, a LinkedIn post and **this r
 - **web/**: static TypeScript app on **Firebase Hosting**. AudioWorklet mic (16 kHz PCM16) and playback (24 kHz). Panels for transcript, citations, action card and latency. **Firebase Auth** sign-in.
 - **relay** (`src/kural/relay`): FastAPI WebSocket service on **Cloud Run**. Holds one **Gemini Live session per client**, dispatches tool calls, enforces confirmation (`ConfirmationGuard`), measures latency per hop.
 - **retriever** (inside relay): **Vertex AI embeddings** + **Firestore vector search**. Embeds `query_original` and `query_en` in one batch, runs KNN for each, merges with RRF, keeps sources varied.
-- **plant_mock** (`src/kural/plant_mock`): mock work-order and inventory REST API on **Cloud Run** + Firestore.
-- **adapters**: `WorkOrderAdapter` / `InventoryAdapter`, selected by `ACTION_BACKEND` / `INVENTORY_BACKEND` (`mock` | `sheets`).
+- **ops_mock** (`src/kural/ops_mock`): mock field-operations REST API on **Cloud Run** + Firestore: services, diagnostics, remote fixes, van stock, service requests.
+- **adapters**: `ServiceRequestAdapter` / `StockAdapter` (`mock` | `sheets`, selected by `SR_BACKEND` / `STOCK_BACKEND`) and `NetworkOpsAdapter` (`mock` only, `NETOPS_BACKEND`).
 - **ingest** (`src/kural/ingest`): Cloud Run Job. Chunk, tag language, `summary_en` from Gemini Flash, embed, upsert to `kb_chunks`.
 - **eval** (`src/kural/eval`): Recall@5 on text, voice-scenario replay, Gemini Pro judge, writes `docs/eval-report.md`.
 - Shared state (pending actions, metrics, sessions) lives in **Firestore**, never only in memory (Cloud Run affinity is best-effort).
@@ -41,7 +42,7 @@ Adding any dependency outside this list: **ask first**. Adding any AI tool or se
 ```
 CLAUDE.md                 this file
 README.md                 judge-facing quickstart (finished on Day 6)
-.env.example              every env var, no values for secrets
+.env.example              every backend env var (web vars: web/.env.example)
 contracts/                SOURCE OF TRUTH for interfaces (tools.json, ws-protocol, mock OpenAPI, data models)
 prompts/                  versioned runtime/offline prompts (name_vN.md), loaded from disk
 docs/                     architecture, prompt-flow, prompt-log, tool-usage, decisions, evidence, api, reports
@@ -49,12 +50,12 @@ docs/                     architecture, prompt-flow, prompt-log, tool-usage, dec
 handoff/                  task prompts (build order), deploy + verification prompts, mock-data spec
 data/spec/                scenarios.yaml (human-designed)
 data/corpus/              generated + human-reviewed knowledge docs (markdown + front matter)
-data/seed/                assets.json, inventory.json for Firestore seed
+data/seed/                services.json, line_state.json, van_stock.json, diag_rules.json for Firestore seed
 data/eval/                gold queries, voice scenarios, audio
 spike/                    Day-1 Live API spike (CLI, replay, report data)
 src/kural/shared/         config, logging, models (pydantic), firestore client, prompt loader
 src/kural/relay/          FastAPI WS app, live session, tools, guard, retriever, metrics, adapters
-src/kural/plant_mock/     mock REST API
+src/kural/ops_mock/       mock field-ops REST API (services, diagnostics, remote fixes, stock, SRs)
 src/kural/ingest/         ingest job
 src/kural/eval/           eval harness
 web/                      browser client
@@ -68,10 +69,11 @@ scripts/                  deploy.sh, mix_noise.sh, seed.py, etc.
 uv sync
 (cd web && npm ci)
 cp .env.example .env    # fill in local values
+cp web/.env.example web/.env
 
 # run locally
 gcloud emulators firestore start --host-port=localhost:8085 &   # export FIRESTORE_EMULATOR_HOST=localhost:8085 for tests
-uv run uvicorn kural.plant_mock.main:app --port 8081
+uv run uvicorn kural.ops_mock.main:app --port 8081
 uv run uvicorn kural.relay.main:app --reload --port 8080
 (cd web && npm run dev)
 
@@ -91,14 +93,19 @@ uv run python -m kural.eval.voice --scenarios data/eval/voice_scenarios.yaml --r
 
 # spike
 uv run python spike/live_cli.py --mode mic
-uv run python spike/live_cli.py --mode replay --audio spike/audio --noise spike/audio/noise_plant.wav
+uv run python spike/live_cli.py --mode replay --audio spike/audio --noise spike/audio/noise_street.wav
 
 # deploy
 ./scripts/deploy.sh all      # or: relay | mock | ingest | web
 ```
 
+**Dev machine is Windows (PowerShell).** Show PowerShell versions of commands when you tell me to run something.
+Write new helper scripts in Python (cross-platform) rather than bash where practical.
+Keep deploy.sh / mix_noise.sh as bash and also give a PowerShell wrapper or note
+that they can be run from Git Bash or Cloud Shell.
+
 ## 6. Environment variables (names only; see .env.example)
-`GOOGLE_CLOUD_PROJECT`, `GOOGLE_CLOUD_LOCATION` (Live/embedding model region), `RUN_REGION`, `LIVE_MODEL_ID`, `LIVE_VOICE_NAME`, `VAD_SILENCE_MS`, `EMBEDDING_MODEL_ID`, `EMBEDDING_DIM`, `ENRICH_MODEL_ID`, `GENERATOR_MODEL_ID`, `JUDGE_MODEL_ID`, `FIRESTORE_DATABASE`, `FIRESTORE_EMULATOR_HOST`, `FIREBASE_PROJECT_ID`, `ALLOWED_ORIGINS`, `ACTION_BACKEND`, `INVENTORY_BACKEND`, `PLANT_MOCK_URL`, `PLANT_MOCK_PUBLIC_URL`, `SHEETS_SPREADSHEET_ID`, `SHEETS_WORKORDERS_RANGE`, `SHEETS_INVENTORY_RANGE`, `SHEETS_RESERVATIONS_RANGE`, `PENDING_ACTION_TTL_S`, `MAX_WRITES_PER_SESSION`, `RETRIEVAL_TOP_K`, `RETRIEVAL_MIN_SCORE`, `STORE_TRANSCRIPTS`, `LOG_LEVEL`, `PROMPT_LIVE_SYSTEM`, `PRICE_AUDIO_IN_PER_M`, `PRICE_AUDIO_OUT_PER_M`, `PRICE_TEXT_IN_PER_M`, `PRICE_TEXT_OUT_PER_M`. Web: `VITE_RELAY_WS_URL`, `VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`, `VITE_FIREBASE_PROJECT_ID`, `VITE_FIREBASE_APP_ID`.
+`GOOGLE_CLOUD_PROJECT`, `GOOGLE_CLOUD_LOCATION` (Live/embedding model region), `RUN_REGION`, `LIVE_MODEL_ID`, `LIVE_VOICE_NAME`, `VAD_SILENCE_MS`, `EMBEDDING_MODEL_ID`, `EMBEDDING_DIM`, `ENRICH_MODEL_ID`, `GENERATOR_MODEL_ID`, `JUDGE_MODEL_ID`, `FIRESTORE_DATABASE`, `FIRESTORE_EMULATOR_HOST`, `FIREBASE_PROJECT_ID`, `ALLOWED_ORIGINS`, `SR_BACKEND`, `STOCK_BACKEND`, `NETOPS_BACKEND`, `OPS_MOCK_URL`, `OPS_MOCK_PUBLIC_URL`, `SHEETS_SPREADSHEET_ID`, `SHEETS_SR_RANGE`, `SHEETS_STOCK_RANGE`, `PENDING_ACTION_TTL_S`, `MAX_WRITES_PER_SESSION`, `RETRIEVAL_TOP_K`, `RETRIEVAL_MIN_SCORE`, `STORE_TRANSCRIPTS`, `LOG_LEVEL`, `PROMPT_LIVE_SYSTEM`, `PRICE_AUDIO_IN_PER_M`, `PRICE_AUDIO_OUT_PER_M`, `PRICE_TEXT_IN_PER_M`, `PRICE_TEXT_OUT_PER_M`, `ENABLE_FIELD_NOTES`. Web (in `web/.env`, see `web/.env.example`; never in Python Settings): `VITE_RELAY_WS_URL`, `VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`, `VITE_FIREBASE_PROJECT_ID`, `VITE_FIREBASE_APP_ID`.
 
 **Region note:** the Live model is only served in certain regions (2.5 Native Audio GA: us-* / europe-*; check what the chosen model supports). Put the relay and Firestore **in the same region as the Live model**. The Day-1 spike measures the latency.
 
@@ -115,7 +122,7 @@ uv run python spike/live_cli.py --mode replay --audio spike/audio --noise spike/
 - Conventional commits (`feat(relay): …`, `test(guard): …`, `docs: …`). Each task ends with a commit.
 
 ## 8. Safety rules (non-negotiable)
-1. **Writes only go through `propose_* → confirm_action → ConfirmationGuard → adapter`.** Never add any other code path that calls an adapter's `create`/`reserve`.
+1. **Writes only go through `propose_* → confirm_action → ConfirmationGuard → adapter`.** Never add any other code path that calls an adapter's write methods (`ServiceRequestAdapter.create`, `NetworkOpsAdapter.execute`).
 2. The guard is **deterministic** (no LLM decides). Its rules are in `contracts/data-models.md §Guard`.
 3. Verify the Firebase ID token **before** opening a Live session.
 4. Secrets: there are none by design (Sheets and Vertex AI use service-account auth / ADC). If one is ever needed, use Secret Manager in the cloud and `.env` locally (gitignored). Never commit, print or log them.
@@ -124,7 +131,7 @@ uv run python spike/live_cli.py --mode replay --audio spike/audio --noise spike/
 
 ## 9. Do / Don't
 **Do:** measure every hop; keep turns short for latency; write the test first for guard and retriever logic; update `.env.example` when adding config; keep `docs/api.md` in sync with the WS protocol.
-**Don't:** add a second LLM call to the runtime path; add frameworks (React, LangChain, ADK) without asking; silently change `contracts/`; leave TODOs on the critical path; use real company names, logos or real people's data in the corpus.
+**Don't:** add a second LLM call to the runtime path; add frameworks (React, LangChain, ADK) without asking; silently change `contracts/`; leave TODOs on the critical path; use real company names (including real telecom operators or device brands), logos, real people's data or real customer data in the corpus or seed data.
 
 ## 10. Prompt and decision log rule (required for submission evidence)
 At the **end of every task**, append to `docs/prompt-log.md`:
@@ -148,8 +155,3 @@ At the **end of every task**, append to `docs/prompt-log.md`:
 - [ ] `.env.example` updated if config changed
 - [ ] `docs/prompt-log.md` entry added; decisions logged
 - [ ] Committed with a conventional commit message
-
-**Dev machine is Windows (PowerShell).** Show PowerShell versions of commands when you tell me to run something.
-Write new helper scripts in Python (cross-platform) rather than bash where practical.
-Keep deploy.sh / mix_noise.sh as bash and also give a PowerShell wrapper or note
-that they can be run from Git Bash or Cloud Shell.

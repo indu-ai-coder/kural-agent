@@ -1,10 +1,10 @@
 {
-  "version": "1.0.0",
-  "notes": "Gemini Live function declarations. Loaded by kural.relay.tools.load_tools(). Descriptions are part of the prompt: version changes in docs/prompt-log.md.",
+  "version": "2.0.0",
+  "notes": "Gemini Live function declarations for telecom field engineers (decision 21/22). Loaded by kural.relay.tools.load_tools(). Descriptions are part of the prompt: version changes in docs/prompt-log.md. Stretch tools live in tools_stretch.json and are loaded only when ENABLE_FIELD_NOTES=true.",
   "function_declarations": [
     {
       "name": "search_knowledge",
-      "description": "Search CHN-1 plant knowledge: SOPs, OEM manuals, past maintenance tickets, shift-handover chats (often Tamil/Tanglish) and the plant wiki. ALWAYS call this before stating any plant-specific fact (procedures, settings, causes, past fixes, part numbers). Give the question twice: exactly as the user said it, and as a short English rewrite with technical terms and asset names.",
+      "description": "Search field-service knowledge: SOPs, device manuals, past trouble tickets, NOC and field-team chats (often Tamil/Tanglish) and the KMS wiki. ALWAYS call this before stating any network, device or procedure fact (thresholds, error codes, causes, past fixes, part numbers). Give the question twice: exactly as the user said it, and as a short English rewrite with technical terms.",
       "parameters": {
         "type": "object",
         "properties": {
@@ -14,86 +14,237 @@
           },
           "query_en": {
             "type": "string",
-            "description": "Concise English rewrite, e.g. 'Line 3 conveyor drive motor overheating troubleshooting'."
+            "description": "Concise English rewrite, e.g. 'FTTH ONT LOS red light customer offline troubleshooting'."
           },
-          "asset_id": {
+          "service_id": {
             "type": "string",
-            "description": "Asset ID if known, e.g. 'L3-CONV-M1'. Omit if unsure."
+            "description": "Customer service ID if known, e.g. 'SVC-88107'. Used to boost knowledge for that service type and street cabinet. Omit if unsure."
           },
           "source_types": {
             "type": "array",
-            "items": { "type": "string", "enum": ["sop", "manual", "ticket", "chat", "wiki"] },
+            "items": {
+              "type": "string",
+              "enum": [
+                "sop",
+                "manual",
+                "ticket",
+                "chat",
+                "wiki"
+              ]
+            },
             "description": "Optional filter. Omit to search all sources."
           }
         },
-        "required": ["query_original", "query_en"]
+        "required": [
+          "query_original",
+          "query_en"
+        ]
       }
     },
     {
-      "name": "check_inventory",
-      "description": "Check spare-part stock at the plant store. Use for questions like 'bearing stock irukka?'. Returns matching parts with quantity and bin.",
+      "name": "get_service",
+      "description": "Look up a customer service by service ID: service type (ftth or dth), plan, area, street cabinet, devices and number of open service requests. Call it as soon as the engineer mentions a service ID. Never ask for or repeat customer names or phone numbers.",
       "parameters": {
         "type": "object",
         "properties": {
-          "part_query": { "type": "string", "description": "Part number or description in English, e.g. '6205-2RS bearing'." },
-          "asset_id": { "type": "string", "description": "Asset the part is for, if known." },
-          "plant": { "type": "string", "description": "Plant code. Default 'CHN-1'." }
+          "service_id": {
+            "type": "string",
+            "description": "Service ID, e.g. 'SVC-88107'. Engineers may say it digit by digit."
+          }
         },
-        "required": ["part_query"]
+        "required": [
+          "service_id"
+        ]
       }
     },
     {
-      "name": "get_open_work_orders",
-      "description": "List open work orders for an asset, to avoid duplicates and answer 'already ticket irukka?'.",
+      "name": "run_diagnostics",
+      "description": "Run read-only remote diagnostics for a service through the network operations API: ONT status and optical power, Wi-Fi band/channel congestion, or DTH signal quality and entitlement. Use before proposing a remote fix, and when the engineer says 'remote-a check pannu'.",
       "parameters": {
         "type": "object",
         "properties": {
-          "asset_id": { "type": "string", "description": "Asset ID, e.g. 'L3-CONV-M1'." }
+          "service_id": {
+            "type": "string"
+          },
+          "scope": {
+            "type": "string",
+            "enum": [
+              "line",
+              "wifi",
+              "dth",
+              "all"
+            ],
+            "description": "What to check. Default 'all'."
+          }
         },
-        "required": ["asset_id"]
+        "required": [
+          "service_id"
+        ]
       }
     },
     {
-      "name": "propose_work_order",
-      "description": "PROPOSE (does not create) a maintenance work order. Returns a confirmation_id and readback_text. You MUST read readback_text to the user in their language and wait for an explicit yes before calling confirm_action.",
+      "name": "check_van_stock",
+      "description": "Check spare stock in field vans and the zone store, e.g. 'patch cord stock irukka?', 'new ONT van-la irukka?'. Returns matching parts with quantity and location.",
       "parameters": {
         "type": "object",
         "properties": {
-          "asset_id": { "type": "string" },
-          "summary_en": { "type": "string", "description": "One-line English summary of the fault and requested work." },
-          "summary_user_lang": { "type": "string", "description": "Same summary in the user's language." },
-          "priority": { "type": "string", "enum": ["P1", "P2", "P3", "P4"], "description": "P1 = line down/safety, P2 = degrading, P3 = planned, P4 = minor." },
+          "part_query": {
+            "type": "string",
+            "description": "Part number or description in English, e.g. 'SC/APC patch cord 3 m', 'ONT', 'LNB'."
+          },
+          "service_id": {
+            "type": "string",
+            "description": "Service the part is for, if known (filters by compatible service type)."
+          }
+        },
+        "required": [
+          "part_query"
+        ]
+      }
+    },
+    {
+      "name": "get_open_requests",
+      "description": "List open service requests for a service or a street cabinet, to avoid duplicates and answer 'already SR irukka?' or 'area outage SR potaangala?'.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "service_id": {
+            "type": "string"
+          },
+          "cabinet_id": {
+            "type": "string",
+            "description": "Street cabinet, e.g. 'CAB-C14'. Use it for area faults."
+          }
+        }
+      }
+    },
+    {
+      "name": "propose_service_request",
+      "description": "PROPOSE (does not create) a service request (SR) to a back-office team. Returns a confirmation_id and readback_text. You MUST read readback_text to the user in their language and wait for an explicit yes before calling confirm_action.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "service_id": {
+            "type": "string",
+            "description": "Customer service ID. Required unless the SR is for a whole cabinet (then give cabinet_id)."
+          },
+          "cabinet_id": {
+            "type": "string",
+            "description": "Street cabinet for area faults, e.g. 'CAB-C14'."
+          },
+          "team": {
+            "type": "string",
+            "enum": [
+              "fibre",
+              "noc",
+              "dth",
+              "cpe"
+            ],
+            "description": "fibre = cuts, splitter, drop cable; noc = area outage, provisioning; dth = dish, LNB, signal; cpe = device replacement."
+          },
+          "summary_en": {
+            "type": "string",
+            "description": "One-line English summary of the fault and requested work."
+          },
+          "summary_user_lang": {
+            "type": "string",
+            "description": "Same summary in the user's language."
+          },
+          "priority": {
+            "type": "string",
+            "enum": [
+              "P1",
+              "P2",
+              "P3",
+              "P4"
+            ],
+            "description": "P1 = area outage or safety risk, P2 = customer fully down, P3 = degraded service, P4 = minor/planned."
+          },
           "parts": {
             "type": "array",
             "items": {
               "type": "object",
               "properties": {
-                "part_no": { "type": "string" },
-                "qty": { "type": "integer" }
+                "part_no": {
+                  "type": "string"
+                },
+                "qty": {
+                  "type": "integer"
+                }
               },
-              "required": ["part_no", "qty"]
+              "required": [
+                "part_no",
+                "qty"
+              ]
             }
           },
           "citations": {
             "type": "array",
-            "items": { "type": "string" },
-            "description": "chunk_ids from search_knowledge that support this work order."
+            "items": {
+              "type": "string"
+            },
+            "description": "chunk_ids from search_knowledge that support this SR."
           }
         },
-        "required": ["asset_id", "summary_en", "priority"]
+        "required": [
+          "team",
+          "summary_en",
+          "priority"
+        ]
       }
     },
     {
-      "name": "propose_part_reservation",
-      "description": "PROPOSE (does not reserve) reserving spare parts from the store. Returns confirmation_id and readback_text. Read it back and wait for an explicit yes before confirm_action.",
+      "name": "propose_remote_fix",
+      "description": "PROPOSE (does not run) a remote fix through the network operations API. Returns confirmation_id and readback_text. Read it back and wait for an explicit yes before confirm_action. After the fix runs, the server re-checks the service and returns post_check: tell the user whether it worked, and propose an SR if it did not.",
       "parameters": {
         "type": "object",
         "properties": {
-          "part_no": { "type": "string" },
-          "qty": { "type": "integer" },
-          "wo_id": { "type": "string", "description": "Work order to link, if one exists." }
+          "service_id": {
+            "type": "string"
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "reboot_ont",
+              "change_wifi_channel",
+              "set_wifi_band",
+              "resync_dth_entitlement",
+              "reprovision_ont"
+            ],
+            "description": "reprovision_ont is disruptive (customer offline about 2 minutes); say so in the read-back."
+          },
+          "params": {
+            "type": "object",
+            "properties": {
+              "band": {
+                "type": "string",
+                "enum": [
+                  "2.4",
+                  "5"
+                ]
+              },
+              "channel": {
+                "type": "integer"
+              }
+            },
+            "description": "change_wifi_channel needs band and channel; set_wifi_band needs band."
+          },
+          "reason_en": {
+            "type": "string",
+            "description": "One line: why this fix, based on diagnostics and knowledge."
+          },
+          "citations": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
         },
-        "required": ["part_no", "qty"]
+        "required": [
+          "service_id",
+          "action",
+          "reason_en"
+        ]
       }
     },
     {
@@ -102,23 +253,21 @@
       "parameters": {
         "type": "object",
         "properties": {
-          "confirmation_id": { "type": "string" },
-          "decision": { "type": "string", "enum": ["confirm", "cancel"] }
+          "confirmation_id": {
+            "type": "string"
+          },
+          "decision": {
+            "type": "string",
+            "enum": [
+              "confirm",
+              "cancel"
+            ]
+          }
         },
-        "required": ["confirmation_id", "decision"]
-      }
-    },
-    {
-      "name": "capture_field_note",
-      "description": "STRETCH (bonus). Save a technician's spoken tip or observation as a field note for knowledge-base review. Not published until a supervisor approves.",
-      "parameters": {
-        "type": "object",
-        "properties": {
-          "asset_id": { "type": "string" },
-          "note_user_lang": { "type": "string" },
-          "note_en": { "type": "string" }
-        },
-        "required": ["note_user_lang", "note_en"]
+        "required": [
+          "confirmation_id",
+          "decision"
+        ]
       }
     }
   ]

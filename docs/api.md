@@ -17,7 +17,9 @@ Schema: `contracts/ws-protocol.schema.json`
 
 **Client → relay messages:** `start`, `text` (typed fallback), `vad_end` (client energy-VAD end-of-speech, with `t_client_ms`), `playback_started` (first audio chunk of a turn played, with `t_client_ms`), `ui_decision` (Confirm/Cancel tapped on the action card), `stop`.
 
-**Relay → client messages:** `ready`, `transcript` (role user|agent, partial/final), `interrupted`, `turn_complete`, `tool` (name, status, ms), `citations`, `action_update`, `latency`, `reconnecting`, `error`.
+**Relay → client messages:** `ready` (incl. `resume_handle` and `backends` {sr, stock, netops}), `transcript` (role user|agent, partial/final, `lang` on finals), `resume_update` (latest resumption handle), `go_away` (reconnect now), `interrupted`, `turn_complete`, `tool` (name, status, ms), `citations`, `action_update`, `latency`, `reconnecting`, `error`.
+
+**Typed fallback:** a `text` message starts a new user turn; its text is used as that turn's user transcript (for the guard and metrics), exactly like a final voice transcript.
 
 **Latency (TTFA)** is measured **on the client**: `playback_started.t_client_ms − vad_end.t_client_ms` for the same turn. The client sends both to the relay, which merges them with server hop timings into the `latency` event and the `turns` doc.
 
@@ -49,7 +51,7 @@ config = types.LiveConnectConfig(
 ```
 
 ## 3. Tools (Live function declarations)
-`contracts/tools.json`: `search_knowledge`, `check_inventory`, `get_open_work_orders`, `propose_work_order`, `propose_part_reservation`, `confirm_action`, *(stretch)* `capture_field_note`. Result shapes: `contracts/data-models.md §Tool results`.
+`contracts/tools.json` (v2): reads `search_knowledge`, `get_service`, `run_diagnostics`, `check_van_stock`, `get_open_requests`; writes (two-step, via the guard) `propose_service_request`, `propose_remote_fix`, then `confirm_action`. A committed `remote_fix` result includes `post_check` (diagnostics re-run by the relay). *(Stretch, only when `ENABLE_FIELD_NOTES=true`)* `capture_field_note` from `contracts/tools_stretch.json`. Result shapes: `contracts/data-models.md §Tool results`.
 
-## 4. Mock plant-systems REST API
-`contracts/plant-mock.openapi.yaml`. Private Cloud Run service; the relay calls it with a Google ID token (service-to-service IAM).
+## 4. Mock field-ops REST API
+`contracts/ops-mock.openapi.yaml`: services, diagnostics, remote fixes, van stock, service requests. Private Cloud Run service; the relay calls it with a Google ID token (service-to-service IAM).

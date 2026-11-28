@@ -22,6 +22,8 @@ Screenshot naming: `docs/screenshots/E<nn>-<short-name>.png`
 | 16 | Day 2 | Firestore / Vertex | Vector index READY, Recall@5 | Console + script output | Pending |
 | 17 | Day 3 | Claude Code | ConfirmationGuard + adversarial tests | Test output | Pending |
 | 18 | Day 4 | Cloud Run / Firebase | Deploys; hero flow working end to end on cloud | Console + screen recording | Pending |
-| 19 | Day 5 | Google Sheets | WO row appears by voice; stock cell decrements | Sheet before/after + video frame | Pending |
+| 19 | Day 5 | Google Sheets | SR row appears by voice; van stock answered from the sheet | Sheet before/after + video frame | Pending |
+| 22 | Day 4–5 | ops-mock | Remote Wi-Fi fix by voice, post-check shows it worked | Action card + diagnostics before/after | Pending |
+| 23 | Stage 1 | Claude Code + Human | Use case pivot to telecom field engineers; idea deck | docs/submission/Kural-Idea-Submission-Telecom.pptx + decisions.md #21–22 | To capture |
 | 20 | Day 5 | Eval | eval-report.md; prompt v1→v3 effect | Report | Pending |
 | 21 | Day 6 | Demo | Continuous take | Video frames | Pending |

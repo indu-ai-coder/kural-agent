@@ -13,7 +13,7 @@ Paste one task at a time into a **fresh Claude Code session at the repo root** (
 | Tue 24 | T05 Ingest job | D-3 | tasks/02-knowledge-mock.md | T04 + human review | A |
 | Tue 24 | T06 Retriever | D-4 | tasks/02-knowledge-mock.md | T05 | A |
 | Tue 24 | T07 Recall eval | D-5 | tasks/02-knowledge-mock.md | T06 + gold labels | B |
-| Tue 24 | T08 plant-mock service | A-1 | tasks/02-knowledge-mock.md | T00 | B |
+| Tue 24 | T08 ops-mock service | A-1 | tasks/02-knowledge-mock.md | T00 | B |
 | Tue 24 | T09 Adapters + contract suite | A-2 | tasks/02-knowledge-mock.md | T08 | A |
 | Wed 25 | T10 Relay WS + Live session | R-1, R-5 | tasks/03-relay-client.md | GATE | A |
 | Wed 25 | T11 Tool dispatcher | R-2 | tasks/03-relay-client.md | T10, T06, T09 | A |
@@ -25,8 +25,8 @@ Paste one task at a time into a **fresh Claude Code session at the repo root** (
 | Thu 26 | T17 Deploy | DEP-1 | deploy-prompt.md | T12, T16 | A |
 | Thu 26 | T18 Smoke test | T-1 | tasks/04-ui-deploy.md | T17 | A |
 | Thu 26 | **CHECKPOINT 18:00**: Phase 2 go/no-go | CP-2 | docs/decisions.md | T18 | A+B |
-| Fri 27 | T19 Sheets WorkOrderAdapter | A-3 | tasks/05-real-hardening-eval.md | CP-2 | A |
-| Fri 27 | T20 Sheets InventoryAdapter | A-4 | tasks/05-real-hardening-eval.md | CP-2 | B |
+| Fri 27 | T19 Sheets ServiceRequestAdapter | A-3 | tasks/05-real-hardening-eval.md | CP-2 | A |
+| Fri 27 | T20 Sheets StockAdapter | A-4 | tasks/05-real-hardening-eval.md | CP-2 | B |
 | Fri 27 | T21 Resilience | R-6 | tasks/05-real-hardening-eval.md | T17 | A |
 | Fri 27 | T22 Voice eval + judge | E-1 | tasks/05-real-hardening-eval.md | T17 | B |
 | Fri 27 | T23 (stretch) Field notes | X-1 | tasks/05-real-hardening-eval.md | E-2 green by 16:00 | A |
@@ -36,6 +36,6 @@ Paste one task at a time into a **fresh Claude Code session at the repo root** (
 
 **Critical path:** T00 → T01 → T03 → GATE → T10 → T11 → T12 → T14 → T16 → T17 → T18 → recording → submit.
 
-**Cut order if behind:** T23 → T20 (keep mock inventory) → image input → eval to 20 runs → T19 (stay on mock only).
+**Cut order if behind:** T23 → T20 (keep mock van stock) → image input → eval to 20 runs → T19 (stay on mock only).
 
 Supporting specs: `../contracts/`, `../prompts/`, `mock-data-spec.md`, `../data/spec/scenarios.example.yaml`.
