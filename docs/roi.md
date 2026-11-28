@@ -15,13 +15,13 @@ Assumptions: about a 2-min session, about 40 s engineer speech, about 45 s model
 | Cloud Run (relay + ops APIs) | per-request share | ~₹0.17 |
 | **Total** | | **≈ ₹3.0–4.3 per query** |
 
-## Value per job (assumptions, to validate)
-- **Repeat visits avoided:** a repeat visit costs about ₹600 (engineer time + travel). A 5-point rise in first-time-fix rate on 156k jobs/month avoids ≈ 7,800 visits ≈ **₹47 lakh/month**.
-- **Time saved:** ~10 min per job (no KMS search, NOC call or SR form) × ₹300/hr loaded cost ≈ ₹50 per job.
+## Value per customer visit (assumptions, to validate)
+- **Repeat visits avoided:** a repeat visit costs about ₹600 (engineer time + travel). A 5-point rise in first-time-fix rate on 156k customer visits/month avoids ≈ 7,800 visits ≈ **₹47 lakh/month**.
+- **Time saved:** ~10 min per customer visit (no KMS search, NOC call or SR form) × ₹300/hr loaded cost ≈ ₹50 per visit.
 - **Remote fixes:** Wi-Fi channel or ONT reboot fixes done during the visit, verified on the spot, reduce callbacks.
 
 ## At scale
-1,000 engineers × 6 jobs/day × 26 days ≈ 156k jobs/month; ~1.5 queries per job ≈ 234k queries/month → **≈ ₹7–10 lakh/month** model + infra cost, against ≈ ₹47 lakh/month of avoided repeat visits plus engineer time saved.
+1,000 engineers × 6 customer visits/day × 26 days ≈ 156k visits/month; ~1.5 queries per visit ≈ 234k queries/month → **≈ ₹7–10 lakh/month** model + infra cost, against ≈ ₹47 lakh/month of avoided repeat visits plus engineer time saved.
 
 ## Value, ROI and revenue model (1,000 engineers)
 | Per month | Whole fleet | Per engineer |
@@ -35,7 +35,7 @@ Assumptions: about a 2-min session, about 40 s engineer speech, about 45 s model
 
 - **ROI:** value is about **12–18×** the running cost; repeat visits alone are about 5–7×.
 - **Gross margin** at ₹2,500 per engineer per month: **60–72%** (before the fixed costs below).
-- **Go-to-market:** a 3-month pilot with 50 engineers in one zone, measuring first-time-fix rate and job time, before fleet rollout.
+- **Go-to-market:** a 3-month pilot with 50 engineers in one zone, measuring first-time-fix rate and time per visit, before fleet rollout.
 - **Not yet priced:** always-on relay instance (`min-instances=1`), Firestore storage, Cloud Build, and the one-time integration with the operator's real ticketing and OSS systems.
 - The price is a pricing assumption, not a quote; validate it with the operator.
 

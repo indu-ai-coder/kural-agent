@@ -3,10 +3,10 @@
 > Status: design baseline (Stage 4, re-scoped to telecom field service by decisions 21–22). DOC-1 on Day 6 updates it with as-built details and measured numbers.
 
 ## 1. Target user and setting
-Field engineers of "Thendral Connect", a **fictional** broadband and DTH operator in Tamil Nadu (Chennai South zone). They fix fibre broadband (FTTH), home Wi-Fi and DTH TV faults at customers' homes, at street cabinets and on poles, and they move between jobs in vans. Their hands are busy (ladder, splicing kit, dish alignment), the setting is noisy (traffic, rain, generators), and they speak Tamil, Tanglish or English. The knowledge they need is spread across English SOPs and device manuals, English trouble tickets, Tamil/Tanglish NOC and field-team chats, and a mixed-language KMS wiki.
+Field engineers of "Thendral Connect", a **fictional** broadband and DTH operator in Tamil Nadu (Chennai South zone). They fix fibre broadband (FTTH), home Wi-Fi and DTH TV faults at customers' homes, at street cabinets and on poles, and they move between customer visits in vans. Their hands are busy (ladder, splicing kit, dish alignment), the setting is noisy (traffic, rain, generators), and they speak Tamil, Tanglish or English. The knowledge they need is spread across English SOPs and device manuals, English trouble tickets, Tamil/Tanglish NOC and field-team chats, and a mixed-language KMS wiki.
 
 ## 2. Operational friction
-On a typical fault the engineer searches the KMS on a phone in English, calls the NOC or a senior colleague, waits on hold for a remote check, then fills an SR form in another app. Estimated time lost is 10–15 minutes per job, and faults that could have been fixed remotely or diagnosed correctly often turn into **repeat visits**. Day 6 replaces these estimates with measured or sourced figures.
+On a typical fault the engineer searches the KMS on a phone in English, calls the NOC or a senior colleague, waits on hold for a remote check, then fills an SR form in another app. Estimated time lost is 10–15 minutes per customer visit, and faults that could have been fixed remotely or diagnosed correctly often turn into **repeat visits**. Day 6 replaces these estimates with measured or sourced figures.
 
 ## 3. Three use cases
 | Use case | Example (Tanglish) | Tools | Outcome |
@@ -120,7 +120,7 @@ flowchart LR
   G2 -->|no / unclear| F3
   G2 -->|yes| F4["Execute via<br/>Network Ops API"]
   F4 --> F5{"Post-check ok?"}
-  F5 -->|yes| F6["Fixed: job closed"]
+  F5 -->|yes| F6["Fixed: fault closed"]
   F5 -->|no, e.g. fibre LOS| R1
 
   KX -.->|engineer agrees| R1
