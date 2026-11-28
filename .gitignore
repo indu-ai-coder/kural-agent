@@ -17,3 +17,6 @@ data/eval/audio/*.wav
 service-account*.json
 *.pem
 .DS_Store
+
+# Office lock files
+~$*
