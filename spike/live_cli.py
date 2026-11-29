@@ -1,7 +1,7 @@
 """T01 spike: talk to Gemini Live (native audio, Vertex AI) from the terminal.
 
     uv sync --group spike
-    uv run python spike/live_cli.py --mode mic [--model <id>] [--vad-threshold 400]
+    uv run python spike/live_cli.py --mode mic [--model <id>] [--vad-threshold 150]
 
 Prints USER:/AGENT: transcripts and TTFA_MS=<n> per turn (local end of speech → first audio
 chunk received). Use headphones: on speakers the agent hears itself and interrupts itself.
@@ -84,14 +84,18 @@ class Spike:
         self.transcript = Transcript()
         self.turn = 0
         self.ttfa_ms: list[int] = []
+        self.peak_rms = 0.0  # loudest mic frame since the last reply started (diagnostics)
+        self._in_reply = False  # True from a reply's first audio chunk to turn end/interrupt
 
     async def send_mic(self) -> None:
         """Stream every 20 ms mic frame to Live; feed the local VAD on the way."""
         levels: list[float] = []
         while True:
             stamp, frame = await self.mic.frames.get()
+            level = rms(frame)
+            self.peak_rms = max(self.peak_rms, level)
             if len(levels) < CALIBRATION_FRAMES:
-                levels.append(rms(frame))
+                levels.append(level)
                 if len(levels) == CALIBRATION_FRAMES:
                     self._calibrate(levels)
             if self.vad.feed(stamp, frame) == "start":
@@ -139,6 +143,7 @@ class Spike:
             t0 = time.perf_counter()
             dropped = self.player.clear()
             clear_ms = (time.perf_counter() - t0) * 1000
+            self._in_reply = False
             self.transcript.flush()
             print(f"[interrupted] playback cleared in {clear_ms:.2f} ms ({dropped} ms dropped)")
         if content.input_transcription and content.input_transcription.text:
@@ -151,16 +156,29 @@ class Spike:
                     self._on_audio(part.inline_data.data)
         if content.turn_complete:
             self.transcript.flush()
+            self._in_reply = False
 
     def _on_audio(self, pcm: bytes) -> None:
-        now = time.perf_counter()
+        if not self._in_reply:  # measure once, on the first chunk of each reply
+            self._in_reply = True
+            self._measure_ttfa(time.perf_counter())
+        self.player.write(pcm)
+
+    def _measure_ttfa(self, now: float) -> None:
+        self.turn += 1
         eos = self.vad.take_end_of_speech(now)
-        if eos is not None:
-            self.turn += 1
+        if eos is None:
+            print(
+                f"[turn {self.turn}] no TTFA: local VAD saw no end of speech "
+                f"(peak mic RMS {self.peak_rms:.0f} < threshold {self.vad.threshold:.0f}?"
+                " try a lower --vad-threshold)",
+                flush=True,
+            )
+        else:
             ttfa = round((now - eos) * 1000)
             self.ttfa_ms.append(ttfa)
-            print(f"[turn {self.turn}] TTFA_MS={ttfa}", flush=True)
-        self.player.write(pcm)
+            print(f"[turn {self.turn}] TTFA_MS={ttfa} (peak mic RMS {self.peak_rms:.0f})")
+        self.peak_rms = 0.0
 
     def summary(self) -> str:
         if not self.ttfa_ms:
@@ -213,7 +231,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     p.add_argument(
         "--vad-threshold",
         type=float,
-        default=400.0,
+        default=150.0,
         help="minimum local RMS threshold for end-of-speech timing (PCM16 units); "
         "raised to 3x the noise floor measured in the first 1 s",
     )

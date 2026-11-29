@@ -112,3 +112,17 @@ How prompts evolved: runtime prompts (`/prompts`) and Claude Code task prompts (
 - Changed vs previous version: no runtime prompt changed (still live_system_v2).
 - Measured effect: `uv run pytest -q` 77 passed (54 + 23 new); ruff check + format clean. Simulated shutdown with a fake session: APIError 1000 → "[live] session ended: connection closed by server" + summary; go_away "12.5s" → "time_left=12.5 s" + summary; no traceback in either case.
 - Human review needed on: the exact utterance and the invented status from the run (add both to `docs/spike-report.md`); check the auto-calibrated threshold in a noisy room.
+
+### 2026-11-29 07:25 IST · T01-fix2 · No TTFA samples on the laptop mic; findings from mic run 1
+- Prompt given (excerpt): pasted terminal log of the first full mic run (old build, before 01fccb0), ending in "[summary] no TTFA samples" and an APIError 1000 traceback.
+- What I (Claude Code) did: lowered the default local VAD minimum from 400 to 150 (auto-calibration still raises it to 3x the floor in noise); TTFA is now measured once per reply (first audio chunk after turn_complete/interrupted); if no local end of speech was seen, the CLI prints "[turn n] no TTFA … peak mic RMS X < threshold Y" so you can tune the threshold; each TTFA line shows the peak mic RMS. The traceback was already fixed by 01fccb0 (that run was on the older code).
+- Key decisions + why: with a noise floor of ~31, speech on the built-in mic array stayed under 400, so the local VAD never fired; a lower minimum plus calibration covers both quiet rooms and noise.
+- Changed vs previous version: no runtime prompt changed (live_system_v2).
+- Measured effect: simulated session: quiet speech (RMS 120) → "no TTFA … peak 120 < 150"; loud speech (RMS 2000) → one TTFA_MS per reply. pytest 77 passed; ruff clean.
+- Findings from run 1 (for docs/spike-report.md):
+  - **Grounding (again):** with no tools declared the model claimed actions and results: "SVC-88107-க்கு டயக்னாஸ்டிக்ஸ் ரன் பண்றேன்", "Anna Nagar-la major outage எதுவும் இல்லை", "SVC-88107-க்கு இப்போ LOS ஸ்டேட்டஸ் ஆக்டிவா இருக்கு", and offered to create an SR. Confirms the T01-fix finding; re-test after T03.
+  - **Wrong script once:** "service ID" → reply started in Malayalam script ("സർവീസ് ഐഡി"). Watch for it in T02; candidate for a live_system_v3 line ("always Tamil script, never Malayalam").
+  - **Input transcripts are noisy:** "customer ke internet 24 hours open the", "A. A. K. M.", "y, O, S 1.76 x ^ 6Y", "SWC88107", "Create an assert" (= create an SR). The model's replies show it often understood more than the transcript (it answered about LOS red light), so judge understanding by the reply, not only by the USER: line.
+  - Language matching worked for English → English and Tanglish/Tamil → Tamil; two barge-ins cleared playback (791 ms and 2538 ms of audio dropped); go_away came with 57 s left.
+  - Repeated "Can you listen?" turns match the "sometimes not listening" report; likely low mic level or speaker echo (headphones were advised).
+- Human review needed on: re-run with headphones on the new build and check that TTFA_MS appears per turn; copy these findings into docs/spike-report.md.

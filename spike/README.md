@@ -23,16 +23,16 @@ A later plain `uv sync` removes the `spike` group again; re-run `uv sync --group
 uv run python spike/live_cli.py --mode mic
 uv run python spike/live_cli.py --mode mic --model <other-live-model-id>   # compare models
 uv run python spike/live_cli.py --list-devices
-uv run python spike/live_cli.py --mode mic --input-device 1 --output-device 4 --vad-threshold 400
+uv run python spike/live_cli.py --mode mic --input-device 1 --output-device 4 --vad-threshold 150
 ```
 **Use headphones.** On laptop speakers the mic picks up the agent, and Live's VAD treats that as an interruption.
 
 Output:
 ```
 [live] connected in 1200 ms. Speak (Ctrl+C to quit).
-[mic] noise floor RMS~31 -> VAD threshold=400 (max of --vad-threshold 400 and 3x floor)
+[mic] noise floor RMS~31 -> VAD threshold=150 (max of --vad-threshold 150 and 3x floor)
 USER: ONT-ல red light வருது
-[turn 1] TTFA_MS=910
+[turn 1] TTFA_MS=910 (peak mic RMS 1260)
 AGENT: ...
 [interrupted] playback cleared in 0.02 ms (1840 ms dropped)
 [server] go_away, time_left=50.0 s
@@ -46,6 +46,7 @@ AGENT: ...
 - TTFA therefore includes the server's `VAD_SILENCE_MS` wait. That is real latency the engineer feels.
 - **Auto-calibration:** the first 1 s of mic audio sets the noise floor (median frame RMS, so a stray word doesn't inflate it). The threshold becomes `max(--vad-threshold, 3 × floor)` and is printed. Keep quiet for the first second after `connected`. `--vad-threshold` is the minimum: raise it if noise still counts as speech (TTFA too short or missing); lower it if quiet speech is missed.
 - **Session end:** on `go_away` (its `time_left` is printed in seconds) or a normal close (code 1000), the CLI stops and prints `[summary]` without a traceback. Other errors still show a full traceback on purpose.
+- If a reply starts without a local end of speech, the CLI prints `[turn n] no TTFA … peak mic RMS …`. That means your speech never crossed the threshold: lower `--vad-threshold` to just under the peak shown. Default minimum is 150 (the dev laptop mic had a floor of ~31 and speech stayed under the old 400).
 - One sample per reply. A cough or noise burst that Live ignores can still start a segment; drop such outliers when you fill the report.
 
 ## Test checklist (T01 acceptance)
