@@ -30,11 +30,13 @@ uv run python spike/live_cli.py --mode mic --input-device 1 --output-device 4 --
 Output:
 ```
 [live] connected in 1200 ms. Speak (Ctrl+C to quit).
-[mic] noise floor RMS≈31, VAD threshold=400
+[mic] noise floor RMS~31 -> VAD threshold=400 (max of --vad-threshold 400 and 3x floor)
 USER: ONT-ல red light வருது
 [turn 1] TTFA_MS=910
 AGENT: ...
 [interrupted] playback cleared in 0.02 ms (1840 ms dropped)
+[server] go_away, time_left=50.0 s
+[live] session ended: go_away (50.0 s left)
 [summary] turns=5 TTFA_MS p50=880 min=760 max=1310
 ```
 
@@ -42,7 +44,8 @@ AGENT: ...
 `TTFA_MS` = time from **local end of speech** to the **first audio chunk received** from Live (before the playback buffer, so it excludes device output latency of roughly 20–60 ms).
 - End of speech is the capture time of the last mic frame whose RMS is at or above `--vad-threshold`, after at least 3 voiced frames (60 ms). A segment ends after `--vad-hangover-ms` (default 300) of quiet, but the timestamp is the last voiced frame, so the hangover does not inflate TTFA.
 - TTFA therefore includes the server's `VAD_SILENCE_MS` wait. That is real latency the engineer feels.
-- Set `--vad-threshold` to about 5–10× the printed noise floor. If it is too low, noise counts as speech and TTFA becomes too short or is missing. If it is too high, quiet speech is missed. Re-tune for noisy rooms.
+- **Auto-calibration:** the first 1 s of mic audio sets the noise floor (median frame RMS, so a stray word doesn't inflate it). The threshold becomes `max(--vad-threshold, 3 × floor)` and is printed. Keep quiet for the first second after `connected`. `--vad-threshold` is the minimum: raise it if noise still counts as speech (TTFA too short or missing); lower it if quiet speech is missed.
+- **Session end:** on `go_away` (its `time_left` is printed in seconds) or a normal close (code 1000), the CLI stops and prints `[summary]` without a traceback. Other errors still show a full traceback on purpose.
 - One sample per reply. A cough or noise burst that Live ignores can still start a segment; drop such outliers when you fill the report.
 
 ## Test checklist (T01 acceptance)
@@ -52,6 +55,6 @@ AGENT: ...
 - [ ] `TTFA_MS=<n>` printed once per turn; values look plausible (sub-second to ~1.5 s)
 - [ ] Interrupt mid-reply (start talking while the agent speaks) → audio stops within a fraction of a second, and `[interrupted] playback cleared` is printed
 - [ ] `--model <other id>` connects to the second model
-- [ ] Ctrl+C exits cleanly and prints `[summary]`
+- [ ] Ctrl+C, `go_away` or a server close exits cleanly and prints `[summary]`
 
 Note: T01 declares no tools, so when the system prompt asks for `search_knowledge` the agent can only ask for a service ID or say it will check. T03 adds the tool.

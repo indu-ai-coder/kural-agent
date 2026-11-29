@@ -18,12 +18,17 @@ import time
 from audio_io import EnergyVad, MicStream, Player, list_devices, rms
 from google import genai
 from google.genai import types
+from helpers import calibrated_threshold, duration_seconds, is_clean_close, noise_floor
 
 from kural.shared import prompts
 from kural.shared.config import Settings, get_settings
 
 MIC_MIME = "audio/pcm;rate=16000"
-CALIBRATION_FRAMES = 50  # first 1 s of mic audio: report the noise floor
+CALIBRATION_FRAMES = 50  # first 1 s of mic audio: measure the noise floor
+
+
+class SessionEnded(Exception):
+    """The Live session ended normally (go_away or clean close): stop without a traceback."""
 
 
 def build_config(settings: Settings) -> types.LiveConnectConfig:
@@ -88,22 +93,45 @@ class Spike:
             if len(levels) < CALIBRATION_FRAMES:
                 levels.append(rms(frame))
                 if len(levels) == CALIBRATION_FRAMES:
-                    floor = sum(levels) / len(levels)
-                    threshold = self.vad.threshold
-                    print(f"[mic] noise floor RMS≈{floor:.0f}, VAD threshold={threshold:.0f}")
+                    self._calibrate(levels)
             if self.vad.feed(stamp, frame) == "start":
                 self.transcript.flush()
-            await self.session.send_realtime_input(audio=types.Blob(data=frame, mime_type=MIC_MIME))
+            try:
+                blob = types.Blob(data=frame, mime_type=MIC_MIME)
+                await self.session.send_realtime_input(audio=blob)
+            except Exception as exc:
+                if is_clean_close(exc):
+                    raise SessionEnded("connection closed (send)") from exc
+                raise
+
+    def _calibrate(self, levels: list[float]) -> None:
+        """Raise the local VAD threshold to 3x the measured noise floor if that is higher."""
+        floor = noise_floor(levels)
+        minimum = self.vad.threshold
+        self.vad.threshold = calibrated_threshold(minimum, floor)
+        print(
+            f"[mic] noise floor RMS~{floor:.0f} -> VAD threshold={self.vad.threshold:.0f} "
+            f"(max of --vad-threshold {minimum:.0f} and 3x floor)",
+            flush=True,
+        )
 
     async def receive(self) -> None:
-        """Handle server messages until the session closes (receive() ends at each turn)."""
+        """Handle server messages until the session ends (receive() ends at each turn)."""
         while True:
-            async for msg in self.session.receive():
-                self._handle(msg)
+            try:
+                async for msg in self.session.receive():
+                    self._handle(msg)
+            except Exception as exc:
+                if is_clean_close(exc):
+                    raise SessionEnded("connection closed by server") from exc
+                raise
 
     def _handle(self, msg: types.LiveServerMessage) -> None:
         if msg.go_away:
-            print(f"[server] go_away, time left {msg.go_away.time_left}", flush=True)
+            left = duration_seconds(msg.go_away.time_left)
+            left_text = f"{left:.1f} s" if left is not None else repr(msg.go_away.time_left)
+            print(f"[server] go_away, time_left={left_text}", flush=True)
+            raise SessionEnded(f"go_away ({left_text} left)")
         content = msg.server_content
         if not content:
             return
@@ -169,6 +197,8 @@ async def run_mic(args: argparse.Namespace, settings: Settings) -> None:
             async with asyncio.TaskGroup() as tg:
                 tg.create_task(spike.send_mic())
                 tg.create_task(spike.receive())
+        except* SessionEnded as group:
+            print(f"[live] session ended: {group.exceptions[0]}", flush=True)
         finally:
             mic.close()
             player.close()
@@ -184,7 +214,8 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         "--vad-threshold",
         type=float,
         default=400.0,
-        help="local RMS energy threshold for end-of-speech timing (PCM16 units)",
+        help="minimum local RMS threshold for end-of-speech timing (PCM16 units); "
+        "raised to 3x the noise floor measured in the first 1 s",
     )
     p.add_argument(
         "--vad-hangover-ms",
