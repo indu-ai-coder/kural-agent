@@ -1,0 +1,83 @@
+# 4-day build tracker (compressed plan)
+
+> Replaces the dates in `handoff/README.md`. Assumes Day 1 = Sun 29 Nov and submission at the end of Day 4 (Wed 2 Dec); shift the dates if your deadline differs.
+> Tick a box when its acceptance criteria in `handoff/tasks/*.md` pass. **You** = human task, **CC** = Claude Code.
+
+## Scope cuts to fit 4 days
+| Original | 4-day version | Why it's safe |
+|---|---|---|
+| 20 scenarios, ~150 corpus docs | **10 scenarios, ~40–50 docs** | Still covers Know / Raise / Fix and every source type and language direction |
+| 40 gold queries, 20 voice scenarios | **20 gold queries, 8 voice scenarios** (quiet + noisy) | Enough for Recall@5, latency and judge numbers |
+| Sheets for SRs **and** van stock (T19 + T20) | **SRs in Sheets only** (T19); van stock stays on ops-mock | The brief accepts mocked systems; one live Sheet row is the visible "real" action |
+| T21 full resilience | **Adapter timeouts + simple reconnect** only | Demo is a single take |
+| T23 spoken field notes (bonus) | **Cut**: shown as "Next" in the deck | Optional in the brief |
+| VER-1 full audit | **30-minute checklist** on Day 4 | Same checks, less ceremony |
+
+## Day 0 (done)
+- [x] Design, contracts, prompts, idea deck (telecom)
+- [x] T00 skeleton + CI (branch `t00-skeleton`)
+
+## Day 1 · Sun 29 Nov: prove the voice core, start the data
+| ✓ | Task | Owner | Notes |
+|---|---|---|---|
+| [ ] | Install ffmpeg (`winget install Gyan.FFmpeg`) | You | 5 min |
+| [ ] | Record 10 clips (5 TA, 3 Tanglish, 2 EN, 16 kHz mono) + 1 street-noise file → `spike/audio/` | You | 30 min; phone voice memos are fine |
+| [ ] | T01 Live CLI (mic → Gemini Live → speaker) | CC | |
+| [ ] | T02 replay + noise + CSV | CC | |
+| [ ] | T03 dummy tool + barge-in | CC | |
+| [ ] | **GATE (by 14:00):** model, region, VAD in `docs/spike-report.md` | You | Go / narrow / fallback |
+| [ ] | Create Firestore `(default)` DB in the gate's region | You + CC | Region can't change later |
+| [ ] | Write 10 scenarios in `data/spec/scenarios.yaml` (format: `scenarios.example.yaml`) | **You** | Your telecom knowledge; 1.5–2 h; CC can draft for you to edit |
+| [ ] | T04a deterministic seed (services, line state, van stock, diag rules) | CC | |
+| [ ] | T08 ops-mock service + `scripts/seed.py` | CC | |
+| [ ] | T09 adapters (mock) + contract suite | CC | |
+
+## Day 2 · Mon 30 Nov: knowledge and the relay
+| ✓ | Task | Owner | Notes |
+|---|---|---|---|
+| [ ] | T04b corpus generation (~40–50 docs) | CC | Needs scenarios.yaml |
+| [ ] | Review generated Tamil chats + SOPs (set `reviewed_by`) | **You** | 1 h; fix unnatural Tamil |
+| [ ] | T05 ingest → Firestore + vector index | CC | |
+| [ ] | T06 retriever (dual query + RRF) | CC | |
+| [ ] | Write 20 gold queries (CC drafts, you correct) | You + CC | 30 min |
+| [ ] | T07 Recall@5 report (with and without `query_en`) | CC | |
+| [ ] | T10 relay WebSocket + Live session | CC | |
+| [ ] | T11 tool dispatcher (5 read tools) | CC | |
+
+## Day 3 · Tue 1 Dec: actions, UI, cloud
+| ✓ | Task | Owner | Notes |
+|---|---|---|---|
+| [ ] | T12 confirmation guard + propose/confirm + post-check | CC | Tests first; safety-critical |
+| [ ] | T13 metrics + latency event | CC | |
+| [ ] | T14 web audio core (mic, playback, barge-in flush) | CC | |
+| [ ] | T15 Firebase Auth sign-in | CC | Enable Google sign-in in Firebase console (You, 5 min) |
+| [ ] | T16 UI panels (follows slide 6 wireframe) | CC | |
+| [ ] | T17 deploy (relay, ops-mock, web) | CC + You | Approve IAM / console steps |
+| [ ] | T18 smoke test on cloud (S01 Raise, S02 Fix) | CC | |
+| [ ] | **CHECKPOINT (18:00):** hero flow works on cloud? | You | If not, Day 4 morning fixes it and T19 is skipped |
+
+## Day 4 · Wed 2 Dec: real backend, evidence, submit
+| ✓ | Task | Owner | Notes |
+|---|---|---|---|
+| [ ] | Create "Kural Field Ops" Google Sheet, share with relay service account | You | 10 min |
+| [ ] | T19 Sheets ServiceRequestAdapter (only if checkpoint was green) | CC | |
+| [ ] | T21-lite timeouts + reconnect | CC | |
+| [ ] | T22 eval: 8 voice scenarios × quiet/noisy + judge | CC | You spot-check ~20% of judge scores (20 min) |
+| [ ] | Record 4–6 eval clips with noise (`scripts/mix_noise.ps1`) | You | 20 min |
+| [ ] | T24 docs from measured numbers (README, architecture, roi, eval-report) | CC | |
+| [ ] | **Record demo video**: Know → Fix → Raise in one take, interruption, Tanglish in noise, latency on screen, Sheet row appears | **You** | 1–1.5 h incl. retakes |
+| [ ] | LinkedIn post (CC drafts) | You | 20 min |
+| [ ] | Quick verification checklist; push to GitHub; submit | You + CC | Fill Team Leader Name in the deck |
+
+## Parallel work to save time
+- While CC builds T01–T03, **you** write scenarios (Day 1) — the biggest human item.
+- Web (T14–T16) does not depend on the relay internals: it can run in a separate Claude Code session on Day 2–3 in its own worktree.
+- Corpus review (Day 2) overlaps with CC building T10/T11.
+
+## Risks to watch
+| Risk | Early signal | Fallback |
+|---|---|---|
+| Tamil/Tanglish understanding in noise below target | GATE results | Narrow to Tanglish + English; keep Tamil for Know answers only |
+| Live model region / latency | GATE TTFA | Choose the region with best TTFA; keep Firestore there |
+| Smart App Control blocks the venv | `uv sync` errors | Retry; mark `.venv` trusted |
+| Cloud deploy issues on Day 3 | T17 errors | Record the demo against the local stack; deploy after |

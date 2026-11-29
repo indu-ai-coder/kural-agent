@@ -1,5 +1,7 @@
 # Handoff: Claude Code build order
 
+> **Current schedule: [PLAN-4DAY.md](PLAN-4DAY.md)** (compressed 4-day tracker with scope cuts). The dates below are from the original 7-day plan.
+
 Paste one task at a time into a **fresh Claude Code session at the repo root** (CLAUDE.md loads automatically). Each task ends with tests passing, a prompt-log entry and a commit.
 
 | Day | Task | Plan ID | File | Depends on | Owner |
