@@ -1,0 +1,218 @@
+"""T01 spike: talk to Gemini Live (native audio, Vertex AI) from the terminal.
+
+    uv sync --group spike
+    uv run python spike/live_cli.py --mode mic [--model <id>] [--vad-threshold 400]
+
+Prints USER:/AGENT: transcripts and TTFA_MS=<n> per turn (local end of speech → first audio
+chunk received). Use headphones: on speakers the agent hears itself and interrupts itself.
+"""
+
+from __future__ import annotations
+
+import argparse
+import asyncio
+import contextlib
+import sys
+import time
+
+from audio_io import EnergyVad, MicStream, Player, list_devices, rms
+from google import genai
+from google.genai import types
+
+from kural.shared import prompts
+from kural.shared.config import Settings, get_settings
+
+MIC_MIME = "audio/pcm;rate=16000"
+CALIBRATION_FRAMES = 50  # first 1 s of mic audio: report the noise floor
+
+
+def build_config(settings: Settings) -> types.LiveConnectConfig:
+    """Live session config: audio out, both transcriptions, system prompt, server VAD."""
+    speech = None
+    if settings.live_voice_name:
+        speech = types.SpeechConfig(
+            voice_config=types.VoiceConfig(
+                prebuilt_voice_config=types.PrebuiltVoiceConfig(voice_name=settings.live_voice_name)
+            )
+        )
+    return types.LiveConnectConfig(
+        response_modalities=[types.Modality.AUDIO],
+        system_instruction=prompts.load("live_system", settings.prompt_live_system),
+        input_audio_transcription=types.AudioTranscriptionConfig(),
+        output_audio_transcription=types.AudioTranscriptionConfig(),
+        speech_config=speech,
+        realtime_input_config=types.RealtimeInputConfig(
+            automatic_activity_detection=types.AutomaticActivityDetection(
+                silence_duration_ms=settings.vad_silence_ms
+            )
+        ),
+    )
+
+
+class Transcript:
+    """Collects streamed transcription fragments and prints one line per speaker turn."""
+
+    def __init__(self) -> None:
+        self._role: str | None = None
+        self._text: list[str] = []
+
+    def add(self, role: str, fragment: str) -> None:
+        if role != self._role:
+            self.flush()
+            self._role = role
+        self._text.append(fragment)
+
+    def flush(self) -> None:
+        if self._role and self._text:
+            print(f"{self._role}: {''.join(self._text).strip()}", flush=True)
+        self._role, self._text = None, []
+
+
+class Spike:
+    """One Live session: mic sender, receive loop and playback, sharing the local VAD."""
+
+    def __init__(self, session, player: Player, mic: MicStream, vad: EnergyVad) -> None:  # noqa: ANN001
+        self.session = session
+        self.player = player
+        self.mic = mic
+        self.vad = vad
+        self.transcript = Transcript()
+        self.turn = 0
+        self.ttfa_ms: list[int] = []
+
+    async def send_mic(self) -> None:
+        """Stream every 20 ms mic frame to Live; feed the local VAD on the way."""
+        levels: list[float] = []
+        while True:
+            stamp, frame = await self.mic.frames.get()
+            if len(levels) < CALIBRATION_FRAMES:
+                levels.append(rms(frame))
+                if len(levels) == CALIBRATION_FRAMES:
+                    floor = sum(levels) / len(levels)
+                    threshold = self.vad.threshold
+                    print(f"[mic] noise floor RMS≈{floor:.0f}, VAD threshold={threshold:.0f}")
+            if self.vad.feed(stamp, frame) == "start":
+                self.transcript.flush()
+            await self.session.send_realtime_input(audio=types.Blob(data=frame, mime_type=MIC_MIME))
+
+    async def receive(self) -> None:
+        """Handle server messages until the session closes (receive() ends at each turn)."""
+        while True:
+            async for msg in self.session.receive():
+                self._handle(msg)
+
+    def _handle(self, msg: types.LiveServerMessage) -> None:
+        if msg.go_away:
+            print(f"[server] go_away, time left {msg.go_away.time_left}", flush=True)
+        content = msg.server_content
+        if not content:
+            return
+        if content.interrupted:
+            t0 = time.perf_counter()
+            dropped = self.player.clear()
+            clear_ms = (time.perf_counter() - t0) * 1000
+            self.transcript.flush()
+            print(f"[interrupted] playback cleared in {clear_ms:.2f} ms ({dropped} ms dropped)")
+        if content.input_transcription and content.input_transcription.text:
+            self.transcript.add("USER", content.input_transcription.text)
+        if content.output_transcription and content.output_transcription.text:
+            self.transcript.add("AGENT", content.output_transcription.text)
+        if content.model_turn:
+            for part in content.model_turn.parts or []:
+                if part.inline_data and part.inline_data.data:
+                    self._on_audio(part.inline_data.data)
+        if content.turn_complete:
+            self.transcript.flush()
+
+    def _on_audio(self, pcm: bytes) -> None:
+        now = time.perf_counter()
+        eos = self.vad.take_end_of_speech(now)
+        if eos is not None:
+            self.turn += 1
+            ttfa = round((now - eos) * 1000)
+            self.ttfa_ms.append(ttfa)
+            print(f"[turn {self.turn}] TTFA_MS={ttfa}", flush=True)
+        self.player.write(pcm)
+
+    def summary(self) -> str:
+        if not self.ttfa_ms:
+            return "no TTFA samples"
+        ordered = sorted(self.ttfa_ms)
+        p50 = ordered[len(ordered) // 2]
+        return f"turns={len(ordered)} TTFA_MS p50={p50} min={ordered[0]} max={ordered[-1]}"
+
+
+async def run_mic(args: argparse.Namespace, settings: Settings) -> None:
+    """Open the Live session and run mic, receive and playback until Ctrl+C."""
+    model = args.model or settings.live_model_id
+    client = genai.Client(
+        vertexai=True,
+        project=settings.google_cloud_project,
+        location=settings.google_cloud_location,
+    )
+    loop = asyncio.get_running_loop()
+    player = Player(device=args.output_device)
+    mic = MicStream(loop, device=args.input_device)
+    vad = EnergyVad(args.vad_threshold, hangover_ms=args.vad_hangover_ms)
+    print(
+        f"[live] connecting model={model} location={settings.google_cloud_location} "
+        f"vad_silence_ms={settings.vad_silence_ms} prompt={settings.prompt_live_system}"
+    )
+    t0 = time.perf_counter()
+    async with client.aio.live.connect(model=model, config=build_config(settings)) as session:
+        connect_ms = (time.perf_counter() - t0) * 1000
+        print(f"[live] connected in {connect_ms:.0f} ms. Speak (Ctrl+C to quit).")
+        spike = Spike(session, player, mic, vad)
+        player.start()
+        mic.start()
+        try:
+            async with asyncio.TaskGroup() as tg:
+                tg.create_task(spike.send_mic())
+                tg.create_task(spike.receive())
+        finally:
+            mic.close()
+            player.close()
+            spike.transcript.flush()
+            print(f"[summary] {spike.summary()}")
+
+
+def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
+    p = argparse.ArgumentParser(description="Gemini Live spike CLI")
+    p.add_argument("--mode", choices=["mic"], default="mic")
+    p.add_argument("--model", help="override LIVE_MODEL_ID (to compare two models)")
+    p.add_argument(
+        "--vad-threshold",
+        type=float,
+        default=400.0,
+        help="local RMS energy threshold for end-of-speech timing (PCM16 units)",
+    )
+    p.add_argument(
+        "--vad-hangover-ms",
+        type=int,
+        default=300,
+        help="silence after which the local VAD ends a speech segment",
+    )
+    p.add_argument("--input-device", help="sounddevice input device index or name")
+    p.add_argument("--output-device", help="sounddevice output device index or name")
+    p.add_argument("--list-devices", action="store_true", help="print audio devices and exit")
+    args = p.parse_args(argv)
+    for name in ("input_device", "output_device"):
+        value = getattr(args, name)
+        if value is not None and value.isdigit():
+            setattr(args, name, int(value))
+    return args
+
+
+def main() -> None:
+    with contextlib.suppress(AttributeError):
+        sys.stdout.reconfigure(encoding="utf-8")  # Tamil transcripts on a Windows console
+    args = parse_args()
+    if args.list_devices:
+        print(list_devices())
+        return
+    with contextlib.suppress(KeyboardInterrupt):
+        asyncio.run(run_mic(args, get_settings()))
+
+
+if __name__ == "__main__":
+    main()

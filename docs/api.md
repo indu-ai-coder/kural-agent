@@ -26,11 +26,11 @@ Schema: `contracts/ws-protocol.schema.json`
 **Close codes:** 4401 auth failed, 4408 start timeout, 4429 rate limited, 4500 upstream (Live) error, 4000 normal.
 
 ## 2. Relay ↔ Gemini Live (google-genai SDK, `vertexai=True`)
-Check every field name against the current SDK docs on Day 1. Indicative config:
+Field names below were checked against `google-genai` 3.6.1 on Day 1 (T01); `spike/live_cli.py:build_config` is the working version.
 ```python
 config = types.LiveConnectConfig(
-    response_modalities=["AUDIO"],
-    system_instruction=prompts.load("live_system", settings.live_prompt_version),
+    response_modalities=[types.Modality.AUDIO],
+    system_instruction=prompts.load("live_system", settings.prompt_live_system),
     tools=[types.Tool(function_declarations=load_tools("contracts/tools.json"))],
     input_audio_transcription=types.AudioTranscriptionConfig(),
     output_audio_transcription=types.AudioTranscriptionConfig(),
@@ -46,8 +46,10 @@ config = types.LiveConnectConfig(
     session_resumption=types.SessionResumptionConfig(handle=resume_handle),
 )
 # send:    session.send_realtime_input(audio=types.Blob(data=pcm, mime_type="audio/pcm;rate=16000"))
-#          session.send_realtime_input(text=...)   (typed fallback; check the method)
-# receive: server_content.model_turn.parts[].inline_data (audio), server_content.interrupted,
+#          session.send_realtime_input(text=...)   (typed fallback; verified in T01)
+# receive: `async for msg in session.receive()` ends after each turn_complete, so wrap it in
+#          `while True`. Output audio arrives as mime "audio/pcm" (24 kHz PCM16 mono).
+#          server_content.model_turn.parts[].inline_data (audio), server_content.interrupted,
 #          server_content.input_transcription / output_transcription, server_content.turn_complete,
 #          tool_call.function_calls[], session_resumption_update, go_away, usage_metadata
 # reply:   session.send_tool_response(function_responses=[types.FunctionResponse(id=..., name=..., response={...})])

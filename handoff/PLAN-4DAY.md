@@ -22,7 +22,7 @@
 |---|---|---|---|
 | [ ] | Install ffmpeg (`winget install Gyan.FFmpeg`) | You | 5 min |
 | [ ] | Record 10 clips (5 TA, 3 Tanglish, 2 EN, 16 kHz mono) + 1 street-noise file → `spike/audio/` | You | 30 min; phone voice memos are fine |
-| [ ] | T01 Live CLI (mic → Gemini Live → speaker) | CC | |
+| [x] | T01 Live CLI (mic → Gemini Live → speaker) | CC | Text smoke test passed (Tamil audio, 920 ms); run the spoken checklist in `spike/README.md` |
 | [ ] | T02 replay + noise + CSV | CC | |
 | [ ] | T03 dummy tool + barge-in | CC | |
 | [ ] | **GATE (by 14:00):** model, region, VAD in `docs/spike-report.md` | You | Go / narrow / fallback |
