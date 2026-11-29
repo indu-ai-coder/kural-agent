@@ -11,6 +11,8 @@ node_modules/
 web/dist/
 *.log
 spike/out/
+spike/audio/*.wav
+spike/audio/raw/
 eval/out/
 data/eval/audio/*.wav
 !data/eval/audio/.gitkeep
