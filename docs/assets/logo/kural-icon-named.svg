@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-labelledby="t">
+  <title id="t">Kural logo: icon with the name inside</title>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#14B8A6"/>
+      <stop offset="0.55" stop-color="#0E7490"/>
+      <stop offset="1" stop-color="#1E1B4B"/>
+    </linearGradient>
+    <linearGradient id="hot" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FCD34D"/>
+      <stop offset="1" stop-color="#F59E0B"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
+  <!-- decide fork -->
+  <g transform="translate(-34 0)">
+  <g stroke="#FFFFFF" stroke-width="10" stroke-linecap="round" fill="none" opacity="0.9">
+    <path d="M392 96 Q420 58 446 54"/>
+    <path d="M392 96 H448"/>
+    <path d="M392 96 Q420 134 446 138"/>
+  </g>
+  <circle cx="392" cy="96" r="13" fill="#FFFFFF"/>
+  <circle cx="458" cy="54" r="13" fill="#5EEAD4"/>
+  <circle cx="462" cy="96" r="13" fill="#FCD34D"/>
+  <circle cx="458" cy="138" r="13" fill="#C7D2FE"/>
+  </g>
+  <!-- speech bubble + waveform, scaled down and moved up to make room for the name -->
+  <g transform="translate(22 -20) scale(0.75)">
+    <path d="M152 128 H344 a64 64 0 0 1 64 64 V300 a64 64 0 0 1 -64 64 H228 L150 428 L164 364 H152 a64 64 0 0 1 -64 -64 V192 a64 64 0 0 1 64 -64 Z"
+          fill="none" stroke="#FFFFFF" stroke-width="26" stroke-linejoin="round"/>
+    <g fill="#FFFFFF">
+      <rect x="146" y="222" width="24" height="52" rx="12"/>
+      <rect x="190" y="194" width="24" height="108" rx="12"/>
+      <rect x="278" y="194" width="24" height="108" rx="12"/>
+      <rect x="322" y="222" width="24" height="52" rx="12"/>
+    </g>
+    <rect x="234" y="166" width="24" height="164" rx="12" fill="url(#hot)"/>
+  </g>
+  <text x="256" y="430" text-anchor="middle" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="104" font-weight="700" fill="#FFFFFF" letter-spacing="-2">Kural</text>
+</svg>

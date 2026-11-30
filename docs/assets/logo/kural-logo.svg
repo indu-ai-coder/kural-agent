@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 420" width="1200" height="420" role="img" aria-labelledby="t">
+  <title id="t">Kural logo: Speak, Decide, then Know, Raise or Fix</title>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#14B8A6"/>
+      <stop offset="0.55" stop-color="#0E7490"/>
+      <stop offset="1" stop-color="#1E1B4B"/>
+    </linearGradient>
+    <linearGradient id="hot" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FCD34D"/>
+      <stop offset="1" stop-color="#F59E0B"/>
+    </linearGradient>
+    <marker id="ar" viewBox="0 0 10 10" refX="8" refY="5" markerUnits="userSpaceOnUse" markerWidth="14" markerHeight="14" orient="auto">
+      <path d="M0 0 L10 5 L0 10 Z" fill="#94A3B8"/>
+    </marker>
+  </defs>
+  <rect width="1200" height="420" fill="#FFFFFF"/>
+  <g transform="translate(56 66) scale(0.5625)">
+    <rect width="512" height="512" rx="112" fill="url(#bg)"/>
+    <g stroke="#FFFFFF" stroke-width="10" stroke-linecap="round" fill="none" opacity="0.9">
+      <path d="M392 96 Q420 58 446 54"/>
+      <path d="M392 96 H448"/>
+      <path d="M392 96 Q420 134 446 138"/>
+    </g>
+    <circle cx="392" cy="96" r="13" fill="#FFFFFF"/>
+    <circle cx="458" cy="54" r="13" fill="#5EEAD4"/>
+    <circle cx="462" cy="96" r="13" fill="#FCD34D"/>
+    <circle cx="458" cy="138" r="13" fill="#C7D2FE"/>
+    <path d="M152 128 H344 a64 64 0 0 1 64 64 V300 a64 64 0 0 1 -64 64 H228 L150 428 L164 364 H152 a64 64 0 0 1 -64 -64 V192 a64 64 0 0 1 64 -64 Z"
+          fill="none" stroke="#FFFFFF" stroke-width="22" stroke-linejoin="round"/>
+    <g fill="#FFFFFF">
+      <rect x="146" y="222" width="24" height="52" rx="12"/>
+      <rect x="190" y="194" width="24" height="108" rx="12"/>
+      <rect x="278" y="194" width="24" height="108" rx="12"/>
+      <rect x="322" y="222" width="24" height="52" rx="12"/>
+    </g>
+    <rect x="234" y="166" width="24" height="164" rx="12" fill="url(#hot)"/>
+  </g>
+
+  <!-- wordmark -->
+  <text x="400" y="190" font-family="Segoe UI, Inter, Arial, sans-serif" font-size="150" font-weight="700" fill="#0F172A" letter-spacing="-3">Kural</text>
+  <text x="800" y="188" font-family="Nirmala UI, Noto Sans Tamil, Latha, sans-serif" font-size="70" font-weight="700" fill="#F59E0B">குரல்</text>
+
+  <!-- flow: Speak -> Decide -> Know / Raise / Fix -->
+  <g font-family="Segoe UI, Inter, Arial, sans-serif" font-size="34">
+    <text x="404" y="306" fill="#0E7490" font-weight="600">Speak</text>
+    <line x1="508" y1="295" x2="552" y2="295" stroke="#94A3B8" stroke-width="4" marker-end="url(#ar)"/>
+    <rect x="562" y="266" width="140" height="58" rx="29" fill="#0F172A"/>
+    <text x="632" y="306" fill="#FFFFFF" font-weight="700" text-anchor="middle">Decide</text>
+    <g stroke="#94A3B8" stroke-width="4" fill="none" marker-end="url(#ar)">
+      <path d="M702 295 C736 295 740 238 776 238"/>
+      <path d="M702 295 H776"/>
+      <path d="M702 295 C736 295 740 352 776 352"/>
+    </g>
+    <circle cx="796" cy="238" r="9" fill="#14B8A6"/>
+    <text x="814" y="250" fill="#0F172A" font-weight="600">Know</text>
+    <circle cx="796" cy="295" r="9" fill="#F59E0B"/>
+    <text x="814" y="307" fill="#0F172A" font-weight="600">Raise</text>
+    <circle cx="796" cy="352" r="9" fill="#6366F1"/>
+    <text x="814" y="364" fill="#0F172A" font-weight="600">Fix</text>
+    <g font-size="22" fill="#64748B">
+      <text x="926" y="249">answers with sources</text>
+      <text x="926" y="306">service request</text>
+      <text x="926" y="363">remote fix + re-check</text>
+    </g>
+  </g>
+</svg>
