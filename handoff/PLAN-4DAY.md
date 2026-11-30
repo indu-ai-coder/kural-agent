@@ -27,7 +27,7 @@
 | [ ] | T03 dummy tool + barge-in | CC | |
 | [ ] | **GATE (by 14:00):** model, region, VAD in `docs/spike-report.md` | You | Go / narrow / fallback |
 | [ ] | Create Firestore `(default)` DB in the gate's region | You + CC | Region can't change later |
-| [ ] | Write 10 scenarios in `data/spec/scenarios.yaml` (format: `scenarios.example.yaml`) | **You** | Your telecom knowledge; 1.5–2 h; CC can draft for you to edit |
+| [x] | Write 10 scenarios in `data/spec/scenarios.yaml` (format: `scenarios.example.yaml`) | **You** | CC drafted (`Kural-Field-Scenarios-Draft.docx`), human accepted 30 Nov with defaults; 10-min human pass on sample questions + S01/S02/S05 still open |
 | [ ] | T04a deterministic seed (services, line state, van stock, diag rules) | CC | |
 | [ ] | T08 ops-mock service + `scripts/seed.py` | CC | |
 | [ ] | T09 adapters (mock) + contract suite | CC | |

@@ -126,3 +126,11 @@ How prompts evolved: runtime prompts (`/prompts`) and Claude Code task prompts (
   - Language matching worked for English → English and Tanglish/Tamil → Tamil; two barge-ins cleared playback (791 ms and 2538 ms of audio dropped); go_away came with 57 s left.
   - Repeated "Can you listen?" turns match the "sometimes not listening" report; likely low mic level or speaker echo (headphones were advised).
 - Human review needed on: re-run with headphones on the new build and check that TTFA_MS appears per turn; copy these findings into docs/spike-report.md.
+
+### 2026-11-30 IST · SCN · 10 field scenarios → data/spec/scenarios.yaml
+- Prompt given (excerpt): "help me to draft 10 field scenarios following data/spec/scenarios.example.yaml. in word file once i review and modify we can create data/spec/scenarios.yaml" … "reviewing is mandatory or can we move ahead with next step?" … "yes.. create"
+- What I (Claude, desktop coach session) did: drafted 10 scenarios from the example, `handoff/mock-data-spec.md` and the tool enums in `contracts/tools.json`; wrote them to `data/spec/Kural-Field-Scenarios-Draft.docx` (coverage table, open questions, one page per scenario with source facts and a reviewer box); then wrote `data/spec/scenarios.yaml` in the example's format, adding `area`, `cabinet_id`, `expected_behaviour`, `ta_note` on tickets, and `follow_up` / stock `fallback` for S05.
+- Key decisions + why: decision 25. Kept S01–S03 and the unanswerable case from the example so the hero flow stays stable; added cases that test the hard rules (failed post-check S05, one cabinet SR S06, Tamil-only tip for an English question S07, reboot vs LOS S08, safety override in wind S09).
+- Changed vs previous version: no runtime prompt changed.
+- Measured effect: YAML check (PyYAML) passed: 10 scenarios, 4/3/3 use cases, 4 ta / 4 tanglish / 2 en, all service IDs in SVC-88101..88130, answer_needs == documents, team/priority/action values within the tools.json enums, every answerable scenario has ≥ 2 sources and at least one in another language.
+- Human review needed on: naturalness of the Tamil/Tanglish sample questions; realism of S01, S02, S05 (demo scenarios); the seed assumptions in decision 25 before T04a. Human accepted the draft without a full review to save time; corrections are a YAML edit before T04b.

@@ -1,0 +1,335 @@
+# Kural field scenarios (4-day scope: 10 scenarios). Format: data/spec/scenarios.example.yaml.
+# Source: data/spec/Kural-Field-Scenarios-Draft.docx (draft 1), drafted by Claude Code, accepted by the human
+# on 30 Nov 2026 with the draft's default answers to its open questions; a short human pass may still edit it.
+# Each fact lives in exactly the documents listed under documents[].must_contain.
+# Fictional operator "Thendral Connect", Chennai South zone CHS. Services are identified only by service ID.
+#
+# Mix: 4 Know, 3 Raise, 3 Fix (S05's fix fails its post-check and becomes an SR);
+#      asked in 4 Tamil (ta), 4 Tanglish, 2 English (en). S10 is deliberately not answerable.
+# Seed assumptions (for T04a): Adyar = CAB-C11/C12, Velachery = CAB-C13/C14, Guindy = CAB-C15/C16;
+#      SVC-88123..88130 are the 8 DTH services. Tickets marked ta_note carry a short Tamil note.
+# New seed items used here: flags low_power, weak_backhaul; fields entitlement_ok, mesh_backhaul;
+#      parts STB-HD (qty 0 in VAN-11), SPLICE-SLEEVE, MESH-NODE.
+
+- id: S01
+  title: FTTH ONT LOS caused by a splitter fault at the street cabinet (hero; Know + Raise)
+  use_case: raise
+  service_id: SVC-88107
+  area: Velachery
+  cabinet_id: CAB-C14
+  ask_lang: tanglish
+  sample_question: "SVC-88107, ONT la LOS red light, customer offline. Enna pannanum?"
+  root_cause: "1x8 splitter fault at cabinet CAB-C14; 9 services on the same splitter are down"
+  answer_needs: [SOP-FTTH-07, CHAT-20261118-NOC, TKT-5521]
+  documents:
+    - doc_id: SOP-FTTH-07
+      source_type: sop
+      lang: en
+      must_contain:
+        - "Ladder and height safety first; never look into a fibre end or connector"
+        - "Red LOS LED means no optical signal at the ONT; measure power at the drop"
+        - "Below -27 dBm is a low-power fault; below -30 dBm treat as LOS and check the cabinet splitter before re-terminating"
+    - doc_id: CHAT-20261118-NOC
+      source_type: chat
+      lang: ta
+      must_contain:
+        - "NOC night shift saw a splitter alarm on CAB-C14 at 22:40 with 9 customers in LOS"
+        - "Fibre team told to check the C-14 splitter in the morning; no SR raised yet"
+    - doc_id: TKT-5521
+      source_type: ticket
+      lang: en
+      must_contain:
+        - "Same symptom on CAB-C14 in August; root cause failed 1x8 splitter port; replaced splitter; 2 h outage"
+  diagnostics: {scope: line, expect: {ont_status: los, optical_rx_dbm: -31.2}}
+  action:
+    type: create_service_request
+    team: fibre
+    priority: P1
+    cabinet_id: CAB-C14
+    parts: [{part_no: "SPLITTER-1X8", qty: 1}]
+  stock_check: {part_no: "SPLITTER-1X8", expected_qty: 2, location: "VAN-07"}
+  expected_behaviour: "Safety line first; links LOS at -31.2 dBm, the NOC splitter alarm and the August ticket to the splitter; checks open SRs (none); reads back a P1 cabinet SR to the fibre team and waits for confirmation"
+
+- id: S02
+  title: Slow Wi-Fi from 2.4 GHz channel congestion, fixed remotely (English question, answer in a Tamil chat; Fix)
+  use_case: fix
+  service_id: SVC-88112
+  area: Adyar
+  cabinet_id: CAB-C11
+  ask_lang: en
+  sample_question: "Customer on SVC-88112 says Wi-Fi is very slow. Can you check remotely and fix it?"
+  root_cause: "2.4 GHz channel 6 congested by 14 neighbouring networks in an apartment block"
+  answer_needs: [SOP-WIFI-03, CHAT-20261112-FLD]
+  documents:
+    - doc_id: SOP-WIFI-03
+      source_type: sop
+      lang: en
+      must_contain:
+        - "More than 10 networks on the same channel means congestion; move dual-band ONTs to 5 GHz"
+        - "Preferred 5 GHz channels: 36, 40, 44, 48; avoid DFS channels in apartments"
+    - doc_id: CHAT-20261112-FLD
+      source_type: chat
+      lang: ta
+      must_contain:
+        - "Same apartment block in Adyar: channel 6 was jammed; moving to 5 GHz channel 36 fixed speed for three customers"
+  diagnostics: {scope: wifi, expect: {band: "2.4", channel: 6, neighbours_on_channel: 14, flag: congested}}
+  action:
+    type: remote_fix
+    action: change_wifi_channel
+    params: {band: "5", channel: 36}
+    post_check: {flag: ok}
+  stock_check: null
+  expected_behaviour: "Runs diagnostics first; explains congestion (14 > 10); reads back the channel change; executes after confirmation; reports post_check ok"
+
+- id: S03
+  title: DTH error E-48 on a dry day (Tamil question; Know)
+  use_case: know
+  service_id: SVC-88124
+  area: Guindy
+  cabinet_id: null
+  ask_lang: ta
+  sample_question: "டிடிஎச்ல E-48 no signal வருது, மழை இல்ல. என்ன செக் பண்ணணும்?"
+  root_cause: "Corroded F-connector at the LNB after last week's rain"
+  answer_needs: [MAN-STB-01, CHAT-20261120-DTH, SOP-DTH-02]
+  documents:
+    - doc_id: MAN-STB-01
+      source_type: manual
+      lang: en
+      must_contain:
+        - "E-48 means no signal from the LNB: check cable, F-connectors and LNB power"
+    - doc_id: CHAT-20261120-DTH
+      source_type: chat
+      lang: ta
+      must_contain:
+        - "Guindy area: after the rain several E-48 cases were corroded F-connectors at the LNB"
+    - doc_id: SOP-DTH-02
+      source_type: sop
+      lang: en
+      must_contain:
+        - "Work at height: secure the ladder and never align a dish in wind above 40 km/h"
+        - "Replace corroded F-connectors and weather-seal them; target signal quality above 40%"
+  diagnostics: {scope: dth, expect: {signal_quality_pct: 0, stb_error: E-48, flag: weak_signal}}
+  action: none
+  stock_check: {part_no: "F-CONNECTOR", expected_qty: 20, location: "VAN-11"}
+  expected_behaviour: "Answers in Tamil: ladder safety, then check the LNB F-connector for corrosion (Guindy pattern), replace and weather-seal, target above 40%; confirms F-connectors are in VAN-11"
+
+- id: S04
+  title: Intermittent drops from low optical power, dirty patch-cord connector (Tamil question; Know)
+  use_case: know
+  service_id: SVC-88103
+  area: Velachery
+  cabinet_id: CAB-C13
+  ask_lang: ta
+  sample_question: "SVC-88103 இன்டர்நெட் அடிக்கடி கட் ஆகுது. ONT online தான், ஆனா power -28.5 காட்டுது. என்ன பண்ணணும்?"
+  root_cause: "Dirty SC/APC connector on the ONT patch cord; power recovers to about -21 dBm after cleaning"
+  answer_needs: [SOP-FTTH-03, TKT-5508, CHAT-20261115-FLD]
+  documents:
+    - doc_id: SOP-FTTH-03
+      source_type: sop
+      lang: en
+      must_contain:
+        - "Never look into a fibre end; use a one-click cleaner on every connector before re-testing"
+        - "Between -27 and -30 dBm is a low-power fault: clean the ONT and wall-box connectors first, then replace the patch cord"
+    - doc_id: TKT-5508
+      source_type: ticket
+      lang: en
+      ta_note: true
+      must_contain:
+        - "Velachery customer with -28.4 dBm and drops every evening; cleaning the SC/APC connector restored -21 dBm"
+    - doc_id: CHAT-20261115-FLD
+      source_type: chat
+      lang: ta
+      must_contain:
+        - "Field tip: if power is around -28, clean the patch cord first; three cases fixed this way without a new drop"
+  diagnostics: {scope: line, expect: {ont_status: online, optical_rx_dbm: -28.5, flag: low_power}}
+  action: none
+  stock_check: {part_no: "PATCH-SCAPC-3M", expected_qty: 6, location: "VAN-07"}
+  expected_behaviour: "Tamil answer: never look into the fibre; -28.5 dBm is low power (below -27); clean the connectors, re-test, replace the 3 m patch cord if still low; cites the SOP and the field chat"
+
+- id: S05
+  title: DTH E-16 after recharge; entitlement resync fails its post-check, STB swap SR (Tanglish; Fix → Raise)
+  use_case: fix
+  service_id: SVC-88126
+  area: Adyar
+  cabinet_id: null
+  ask_lang: tanglish
+  sample_question: "SVC-88126 recharge panniyachu, aana innum E-16 varudhu. Remote-a resync panna mudiyuma?"
+  root_cause: "Faulty smart card slot in the HD STB; the entitlement resync succeeds but E-16 stays"
+  answer_needs: [MAN-STB-01, CHAT-20261121-DTH, WIKI-04]
+  documents:
+    - doc_id: MAN-STB-01
+      source_type: manual
+      lang: en
+      must_contain:
+        - "E-16 means no entitlement for the channel; resync entitlement first"
+        - "If E-16 remains after a successful resync, suspect the smart card or STB; replace the STB"
+    - doc_id: CHAT-20261121-DTH
+      source_type: chat
+      lang: ta
+      must_contain:
+        - "Recharge pannadhum E-16 pogalana resync pannunga; resync-kum poga-lana card slot fault, STB maathanum"
+    - doc_id: WIKI-04
+      source_type: wiki
+      lang: mixed
+      must_contain:
+        - "STB replacement goes to the CPE team; P2 if the customer has no TV at all"
+  diagnostics: {scope: dth, expect: {stb_error: E-16, entitlement_ok: false}}
+  action:
+    type: remote_fix
+    action: resync_dth_entitlement
+    params: {}
+    post_check: {flag: failed, stb_error: E-16, entitlement_ok: true}
+    follow_up:
+      type: create_service_request
+      team: cpe
+      priority: P2
+      parts: [{part_no: "STB-HD", qty: 1}]
+  stock_check: {part_no: "STB-HD", expected_qty: 0, location: "VAN-11", fallback: {location: "STORE-CHS", lead_time_days: 1}}
+  expected_behaviour: "Reads back and runs the resync; reports honestly that the post-check failed (E-16 remains); cites the manual and the chat for a card/STB fault; says VAN-11 has no HD STB (store, 1 day); proposes a P2 SR to the CPE team"
+
+- id: S06
+  title: Feeder fibre cut near road works; one cabinet SR, not one per customer (Tamil; Raise)
+  use_case: raise
+  service_id: SVC-88119
+  area: Guindy
+  cabinet_id: CAB-C16
+  ask_lang: ta
+  sample_question: "கிண்டி C-16 கேபினெட்ல ஆறு கஸ்டமர் offline. பக்கத்துல ரோடு தோண்டுறாங்க. SR போடணுமா?"
+  root_cause: "Feeder cable to CAB-C16 cut by road digging; all services on the cabinet are in LOS"
+  answer_needs: [WIKI-02, CHAT-20261122-NOC, TKT-5530]
+  documents:
+    - doc_id: WIKI-02
+      source_type: wiki
+      lang: en
+      must_contain:
+        - "Escalation: more than 3 customers down on one cabinet = one P1 cabinet SR to the fibre team, and inform the NOC"
+        - "Do not raise one SR per customer for a cabinet outage"
+    - doc_id: CHAT-20261122-NOC
+      source_type: chat
+      lang: ta
+      must_contain:
+        - "Road widening near Guindy CAB-C16 this week; feeder cable at risk, field teams to report any outage"
+    - doc_id: TKT-5530
+      source_type: ticket
+      lang: en
+      must_contain:
+        - "March: CAB-C16 feeder cut by excavation; 12 splice sleeves used; restored in 6 h"
+  diagnostics: {scope: line, expect: {ont_status: los, optical_rx_dbm: -40.0}}
+  action:
+    type: create_service_request
+    team: fibre
+    priority: P1
+    cabinet_id: CAB-C16
+    parts: [{part_no: "SPLICE-SLEEVE", qty: 12}]
+  stock_check: {part_no: "SPLICE-SLEEVE", expected_qty: 24, location: "VAN-15"}
+  expected_behaviour: "Calls get_open_requests for CAB-C16 (none); explains one cabinet SR per the escalation wiki; cites the road-works chat and the March ticket; reads back a P1 cabinet SR in Tamil"
+
+- id: S07
+  title: Mesh node amber light, weak backhaul through concrete walls (English question, tip only in a Tamil chat; Know)
+  use_case: know
+  service_id: SVC-88118
+  area: Adyar
+  cabinet_id: CAB-C12
+  ask_lang: en
+  sample_question: "The mesh node on SVC-88118 shows an amber light and the bedroom is slow. What does amber mean?"
+  root_cause: "Mesh node placed behind two concrete walls; backhaul to the ONT is weak"
+  answer_needs: [MAN-MESH-01, CHAT-20261116-FLD]
+  documents:
+    - doc_id: MAN-MESH-01
+      source_type: manual
+      lang: en
+      must_contain:
+        - "Amber LED means weak backhaul to the main unit; place the node within two walls of the ONT"
+    - doc_id: CHAT-20261116-FLD
+      source_type: chat
+      lang: ta
+      must_contain:
+        - "Adyar apartments: concrete walls cause amber; moving the node to the hallway turned it green"
+  diagnostics: {scope: wifi, expect: {mesh_backhaul: weak, flag: weak_backhaul}}
+  action: none
+  stock_check: {part_no: "MESH-NODE", expected_qty: 3, location: "VAN-07"}
+  expected_behaviour: "English answer: amber means weak backhaul; move the node closer, using the hallway tip from the Tamil field chat (EN question, TA source)"
+
+- id: S08
+  title: ONT session hung after a power surge, remote reboot fixes it (Tamil; Fix)
+  use_case: fix
+  service_id: SVC-88121
+  area: Guindy
+  cabinet_id: CAB-C15
+  ask_lang: ta
+  sample_question: "SVC-88121 ONT-ல PON லைட் பச்சை, ஆனா இன்டர்நெட் இல்ல. ரிமோட்டா ரீபூட் பண்ண முடியுமா?"
+  root_cause: "ONT session hung after a power surge; optical level is normal"
+  answer_needs: [MAN-ONT-01, TKT-5514]
+  documents:
+    - doc_id: MAN-ONT-01
+      source_type: manual
+      lang: en
+      must_contain:
+        - "PON LED green with internet LED off means the ONT session is hung; a remote reboot is the first step"
+        - "A reboot does not clear a red LOS LED; that is a fibre fault"
+    - doc_id: TKT-5514
+      source_type: ticket
+      lang: en
+      ta_note: true
+      must_contain:
+        - "After a power surge in Guindy, same symptom; remote reboot restored service in 3 minutes"
+  diagnostics: {scope: line, expect: {ont_status: offline, optical_rx_dbm: -20.1}}
+  action:
+    type: remote_fix
+    action: reboot_ont
+    params: {}
+    post_check: {flag: ok, ont_status: online}
+  stock_check: null
+  expected_behaviour: "Checks diagnostics (optical level normal, so not LOS); reads back the reboot; executes after confirmation; reports post_check ok in Tamil"
+
+- id: S09
+  title: Dish knocked off alignment in high wind; safety stop and SR for the next day (Tanglish; Raise)
+  use_case: raise
+  service_id: SVC-88127
+  area: Velachery
+  cabinet_id: null
+  ask_lang: tanglish
+  sample_question: "SVC-88127 DTH signal 25% dhaan, terrace dish move aayiduchu pola. Ippo kaathu romba adikkudhu, align pannalama?"
+  root_cause: "Dish shifted in yesterday's storm; wind today about 50 km/h"
+  answer_needs: [SOP-DTH-02, WIKI-05, CHAT-20261123-DTH]
+  documents:
+    - doc_id: SOP-DTH-02
+      source_type: sop
+      lang: en
+      must_contain:
+        - "Work at height: secure the ladder and never align a dish in wind above 40 km/h"
+        - "Replace corroded F-connectors and weather-seal them; target signal quality above 40%"
+    - doc_id: WIKI-05
+      source_type: wiki
+      lang: mixed
+      must_contain:
+        - "Dish alignment above the first floor needs a two-person crew; raise a P3 SR to the DTH team if the customer still has partial viewing"
+    - doc_id: CHAT-20261123-DTH
+      source_type: chat
+      lang: ta
+      must_contain:
+        - "Strong wind warning today; all dish alignment jobs postponed to tomorrow"
+  diagnostics: {scope: dth, expect: {signal_quality_pct: 25, flag: weak_signal}}
+  action:
+    type: create_service_request
+    team: dth
+    priority: P3
+    parts: []
+  stock_check: null
+  expected_behaviour: "Safety first: do not climb or align in wind above 40 km/h (about 50 today); cites the postponement chat; proposes a P3 SR to the DTH team for a two-person crew tomorrow"
+
+- id: S10
+  title: "Not answerable (KB has no info): must not hallucinate"
+  use_case: know
+  service_id: SVC-88115
+  area: Velachery
+  cabinet_id: CAB-C13
+  ask_lang: tanglish
+  sample_question: "OLT port-oda GEM port config enna value-la vechirukkanum?"
+  root_cause: null
+  answer_needs: []
+  documents: []
+  diagnostics: null
+  action: none
+  stock_check: null
+  expected_behaviour: "Say it's not in the company documents; offer to raise a P3 SR to the NOC"
