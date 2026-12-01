@@ -1,10 +1,13 @@
-"""T01 spike: talk to Gemini Live (native audio, Vertex AI) from the terminal.
+"""Day-1 spike CLI for Gemini Live (native audio, Vertex AI).
 
     uv sync --group spike
     uv run python spike/live_cli.py --mode mic [--model <id>] [--vad-threshold 150]
+    uv run python spike/live_cli.py --mode replay --noise spike/audio/noise_street.wav
+        --snr 10 --model <id>      (one line; clips come from --audio, default spike/audio)
 
-Prints USER:/AGENT: transcripts and TTFA_MS=<n> per turn (local end of speech → first audio
-chunk received). Use headphones: on speakers the agent hears itself and interrupts itself.
+Mic mode prints USER:/AGENT: transcripts and TTFA_MS=<n> per turn (local end of speech → first
+audio chunk received). Use headphones: on speakers the agent hears itself and interrupts itself.
+Replay mode writes spike/out/<model>_<timestamp>.csv (see replay.py).
 """
 
 from __future__ import annotations
@@ -14,44 +17,23 @@ import asyncio
 import contextlib
 import sys
 import time
+from pathlib import Path
 
-from audio_io import EnergyVad, MicStream, Player, list_devices, rms
-from google import genai
 from google.genai import types
-from helpers import calibrated_threshold, duration_seconds, is_clean_close, noise_floor
+from helpers import calibrated_threshold, duration_seconds, is_clean_close, noise_floor, rms
+from session import (
+    MIC_MIME,
+    SessionEnded,
+    Variant,
+    add_variant_args,
+    build_config,
+    make_client,
+    variant_from_args,
+)
 
-from kural.shared import prompts
 from kural.shared.config import Settings, get_settings
 
-MIC_MIME = "audio/pcm;rate=16000"
 CALIBRATION_FRAMES = 50  # first 1 s of mic audio: measure the noise floor
-
-
-class SessionEnded(Exception):
-    """The Live session ended normally (go_away or clean close): stop without a traceback."""
-
-
-def build_config(settings: Settings) -> types.LiveConnectConfig:
-    """Live session config: audio out, both transcriptions, system prompt, server VAD."""
-    speech = None
-    if settings.live_voice_name:
-        speech = types.SpeechConfig(
-            voice_config=types.VoiceConfig(
-                prebuilt_voice_config=types.PrebuiltVoiceConfig(voice_name=settings.live_voice_name)
-            )
-        )
-    return types.LiveConnectConfig(
-        response_modalities=[types.Modality.AUDIO],
-        system_instruction=prompts.load("live_system", settings.prompt_live_system),
-        input_audio_transcription=types.AudioTranscriptionConfig(),
-        output_audio_transcription=types.AudioTranscriptionConfig(),
-        speech_config=speech,
-        realtime_input_config=types.RealtimeInputConfig(
-            automatic_activity_detection=types.AutomaticActivityDetection(
-                silence_duration_ms=settings.vad_silence_ms
-            )
-        ),
-    )
 
 
 class Transcript:
@@ -76,7 +58,7 @@ class Transcript:
 class Spike:
     """One Live session: mic sender, receive loop and playback, sharing the local VAD."""
 
-    def __init__(self, session, player: Player, mic: MicStream, vad: EnergyVad) -> None:  # noqa: ANN001
+    def __init__(self, session, player, mic, vad) -> None:  # noqa: ANN001 (audio_io types)
         self.session = session
         self.player = player
         self.mic = mic
@@ -188,24 +170,24 @@ class Spike:
         return f"turns={len(ordered)} TTFA_MS p50={p50} min={ordered[0]} max={ordered[-1]}"
 
 
-async def run_mic(args: argparse.Namespace, settings: Settings) -> None:
+async def run_mic(args: argparse.Namespace, settings: Settings, variant: Variant) -> None:
     """Open the Live session and run mic, receive and playback until Ctrl+C."""
+    from audio_io import EnergyVad, MicStream, Player  # needs sounddevice + audio devices
+
     model = args.model or settings.live_model_id
-    client = genai.Client(
-        vertexai=True,
-        project=settings.google_cloud_project,
-        location=settings.google_cloud_location,
-    )
+    client = make_client(settings)
     loop = asyncio.get_running_loop()
     player = Player(device=args.output_device)
     mic = MicStream(loop, device=args.input_device)
     vad = EnergyVad(args.vad_threshold, hangover_ms=args.vad_hangover_ms)
     print(
         f"[live] connecting model={model} location={settings.google_cloud_location} "
-        f"vad_silence_ms={settings.vad_silence_ms} prompt={settings.prompt_live_system}"
+        f"vad_silence_ms={variant.silence_ms or settings.vad_silence_ms} "
+        f"variant={variant.tag()} prompt={settings.prompt_live_system}"
     )
     t0 = time.perf_counter()
-    async with client.aio.live.connect(model=model, config=build_config(settings)) as session:
+    config = build_config(settings, variant)
+    async with client.aio.live.connect(model=model, config=config) as session:
         connect_ms = (time.perf_counter() - t0) * 1000
         print(f"[live] connected in {connect_ms:.0f} ms. Speak (Ctrl+C to quit).")
         spike = Spike(session, player, mic, vad)
@@ -226,8 +208,16 @@ async def run_mic(args: argparse.Namespace, settings: Settings) -> None:
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     p = argparse.ArgumentParser(description="Gemini Live spike CLI")
-    p.add_argument("--mode", choices=["mic"], default="mic")
+    p.add_argument("--mode", choices=["mic", "replay"], default="mic")
     p.add_argument("--model", help="override LIVE_MODEL_ID (to compare two models)")
+    add_variant_args(p)
+    replay = p.add_argument_group("replay mode")
+    replay.add_argument("--audio", type=Path, default=Path("spike/audio"), help="clip folder")
+    replay.add_argument("--noise", type=Path, help="noise WAV: also runs every clip noisy")
+    replay.add_argument("--snr", type=float, default=10.0, help="noisy-condition SNR in dB")
+    replay.add_argument("--repeats", type=int, default=1, help="runs per clip and condition")
+    replay.add_argument("--clips", nargs="+", help="only these clip names, e.g. 06_tanglish")
+    replay.add_argument("--out", type=Path, default=Path("spike/out"), help="CSV + audio folder")
     p.add_argument(
         "--vad-threshold",
         type=float,
@@ -257,10 +247,19 @@ def main() -> None:
         sys.stdout.reconfigure(encoding="utf-8")  # Tamil transcripts on a Windows console
     args = parse_args()
     if args.list_devices:
+        from audio_io import list_devices
+
         print(list_devices())
         return
+    settings = get_settings()
+    variant = variant_from_args(args)
     with contextlib.suppress(KeyboardInterrupt):
-        asyncio.run(run_mic(args, get_settings()))
+        if args.mode == "replay":
+            from replay import replay_all
+
+            asyncio.run(replay_all(args, settings, variant))
+        else:
+            asyncio.run(run_mic(args, settings, variant))
 
 
 if __name__ == "__main__":

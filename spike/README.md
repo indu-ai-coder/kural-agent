@@ -4,9 +4,14 @@ Throwaway code to prove that Gemini Live native audio on Vertex AI understands T
 
 | File | Purpose |
 |---|---|
-| `live_cli.py` | T01: mic → Gemini Live → speaker, transcripts, TTFA per turn |
-| `audio_io.py` | Mic capture (16 kHz PCM16 mono, 20 ms frames), 24 kHz playback with instant flush, local RMS VAD |
+| `live_cli.py` | CLI entry point: `--mode mic` (T01) and `--mode replay` (T02) |
+| `session.py` | Live config shared by all modes, plus the comparison knobs (`Variant`) |
+| `audio_io.py` | Mic capture (16 kHz PCM16 mono, 20 ms frames), 24 kHz playback, local RMS VAD |
+| `replay.py` | T02: streams recorded clips in real time, writes the CSV and the agent's audio |
+| `mix.py` | WAV I/O and noise mixing at a target SNR (pure Python) |
+| `helpers.py` | Pure, unit-tested helpers (levels, speech bounds, mixing, playback buffer) |
 | `audio/` | Your test clips + noise file (gitignored, not committed) |
+| `out/` | CSVs and agent audio from replay runs (gitignored) |
 
 ## Setup (PowerShell)
 ```powershell
@@ -40,7 +45,28 @@ AGENT: ...
 [summary] turns=5 TTFA_MS p50=880 min=760 max=1310
 ```
 
-### How TTFA is measured
+## Replay mode (T02): fair model comparison
+```powershell
+uv run python spike/live_cli.py --mode replay --audio spike/audio --noise spike/audio/noise_street.wav --snr 10 --model gemini-live-2.5-flash-native-audio
+uv run python spike/live_cli.py --mode replay --audio spike/audio --noise spike/audio/noise_street.wav --snr 10 --model gemini-3.8-live
+```
+- Every clip in `--audio` (except `noise*.wav`) runs **quiet**, and again **noisy** when `--noise` is given, each in a **fresh session**. That's 10 clips × 2 = 20 turns, about 8 minutes per model.
+- Clips are streamed in 20 ms frames at **real-time pace** (never sped up), followed by 1.5 s of silence. Silence keeps flowing until the reply is complete, like an open mic.
+- Output: `spike/out/<model>_<timestamp>.csv` and the agent's reply audio in `spike/out/audio/<clip>_<noise>_<model>.wav` (the noise condition is in the name so quiet and noisy don't overwrite each other). Listen to them to judge voice quality and Tamil.
+- Clip names give the language: `01_ta.wav` → `ta`, `06_tanglish.wav` → `tanglish`, `09_en.wav` → `en`. Clips must be 16 kHz mono 16-bit.
+- Noise is mixed in memory at `--snr` dB (whole-clip RMS, same definition as `scripts/mix_noise.sh`), starting at a fixed offset per clip, so runs are reproducible. To hear a mix: `uv run python spike/mix.py spike/audio/01_ta.wav spike/audio/noise_street.wav 10 spike/out/01_ta_noisy.wav`.
+- Options: `--clips 06_tanglish 09_en` (subset), `--repeats 3` (variance), `--out <folder>`.
+
+**Comparing settings** (all modes): `--thinking-budget 0`, `--end-sensitivity high|low`, `--start-sensitivity high|low`, `--silence-ms 300`. The settings appear in the CSV `variant` column and the file name, e.g. `<model>_think0_<timestamp>.csv`.
+
+**CSV columns:** `clip, lang, noise, snr_db, model, user_transcript, agent_transcript, ttfa_ms, tool_calls, turn_ms, error`, then extras: `variant, false_starts, speech_end_ms, tool_ms, post_tool_ttfa_ms, connect_ms`.
+- `ttfa_ms`: the clip's last voiced frame was *sent* → first audio chunk of the **final** reply.
+- `turn_ms`: same start → the final `turn_complete`.
+- `false_starts`: replies the server began during a pause *inside* the question and then cut off (`interrupted`). These are why live answers felt "broken in between".
+- `speech_end_ms`: where speech ends in the clip. The threshold is 10× the clip's quietest-10% level, not the median, which marked the end ~0.7 s early on Day 1.
+- `error`: why a turn failed (timeout, API error). One failed clip doesn't stop the batch.
+
+### How TTFA is measured (mic mode)
 `TTFA_MS` = time from **local end of speech** to the **first audio chunk received** from Live (before the playback buffer, so it excludes device output latency of roughly 20–60 ms).
 - End of speech is the capture time of the last mic frame whose RMS is at or above `--vad-threshold`, after at least 3 voiced frames (60 ms). A segment ends after `--vad-hangover-ms` (default 300) of quiet, but the timestamp is the last voiced frame, so the hangover does not inflate TTFA.
 - TTFA therefore includes the server's `VAD_SILENCE_MS` wait. That is real latency the engineer feels.

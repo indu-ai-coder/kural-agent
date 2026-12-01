@@ -8,26 +8,14 @@ measured from when the speaker actually stopped, not from when the hangover expi
 from __future__ import annotations
 
 import asyncio
-import math
-import threading
 import time
-from array import array
 
 import sounddevice as sd
+from helpers import FRAME_MS, MIC_RATE, PLAYBACK_RATE, PcmBuffer, rms
 
-MIC_RATE = 16_000
-PLAYBACK_RATE = 24_000
-FRAME_MS = 20
 MIC_FRAME_SAMPLES = MIC_RATE * FRAME_MS // 1000  # 320 samples = 640 bytes
-BYTES_PER_SAMPLE = 2
 
-
-def rms(frame: bytes) -> float:
-    """Root-mean-square level of a PCM16 little-endian mono frame (0..32768)."""
-    samples = array("h", frame)
-    if not samples:
-        return 0.0
-    return math.sqrt(sum(s * s for s in samples) / len(samples))
+__all__ = ["EnergyVad", "MicStream", "Player", "list_devices", "rms"]
 
 
 class MicStream:
@@ -66,11 +54,10 @@ class MicStream:
 
 
 class Player:
-    """24 kHz PCM16 playback fed from a byte buffer that can be flushed instantly."""
+    """24 kHz PCM16 playback fed from a PcmBuffer that can be flushed instantly."""
 
     def __init__(self, device: int | str | None = None) -> None:
-        self._buf = bytearray()
-        self._lock = threading.Lock()
+        self.buffer = PcmBuffer(PLAYBACK_RATE)
         self._stream = sd.RawOutputStream(
             samplerate=PLAYBACK_RATE,
             channels=1,
@@ -82,30 +69,23 @@ class Player:
 
     def _callback(self, outdata, frames, time_info, status) -> None:  # noqa: ANN001 (PortAudio)
         need = len(outdata)
-        with self._lock:
-            chunk = bytes(self._buf[:need])
-            del self._buf[:need]
+        chunk = self.buffer.read(need)
         outdata[: len(chunk)] = chunk
         if len(chunk) < need:
             outdata[len(chunk) :] = b"\x00" * (need - len(chunk))
 
     def write(self, pcm: bytes) -> None:
         """Queue PCM16 24 kHz mono audio for playback."""
-        with self._lock:
-            self._buf.extend(pcm)
+        self.buffer.write(pcm)
 
     def clear(self) -> int:
         """Drop everything not yet played; returns the milliseconds of audio dropped."""
-        with self._lock:
-            dropped = len(self._buf)
-            self._buf.clear()
-        return dropped * 1000 // (PLAYBACK_RATE * BYTES_PER_SAMPLE)
+        return self.buffer.clear()
 
     @property
     def queued_ms(self) -> int:
         """Milliseconds of audio waiting to be played."""
-        with self._lock:
-            return len(self._buf) * 1000 // (PLAYBACK_RATE * BYTES_PER_SAMPLE)
+        return self.buffer.queued_ms
 
     def start(self) -> None:
         """Start the output stream (plays silence until audio is written)."""

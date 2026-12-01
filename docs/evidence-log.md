@@ -29,3 +29,4 @@ Screenshot naming: `docs/screenshots/E<nn>-<short-name>.png`
 | 21 | Day 6 | Demo | Continuous take | Video frames | Pending |
 | 24 | Stage 1 | Claude Code | Numbered architecture diagram with official Google Cloud icons | docs/assets/architecture.png | To capture |
 | 25 | Day 1 | Claude Code · T01 | Live CLI: Tamil in, Tamil audio and transcript out, TTFA per turn, barge-in clears playback | Terminal with USER/AGENT lines in Tamil, `TTFA_MS=` and `[interrupted] playback cleared` | To capture |
+| 26 | Day 1 | Claude Code · T02 | Replay CSVs for both Live models (10 clips × quiet/street) with TTFA, false starts and undeclared tool calls | Terminal `[summary]` lines + CSV opened in a spreadsheet | To capture |
