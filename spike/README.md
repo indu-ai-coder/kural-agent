@@ -4,11 +4,13 @@ Throwaway code to prove that Gemini Live native audio on Vertex AI understands T
 
 | File | Purpose |
 |---|---|
-| `live_cli.py` | CLI entry point: `--mode mic` (T01) and `--mode replay` (T02) |
+| `live_cli.py` | CLI entry point: `--mode mic` (T01), `replay` (T02), `bargein` (T03) |
 | `session.py` | Live config shared by all modes, plus the comparison knobs (`Variant`) |
 | `audio_io.py` | Mic capture (16 kHz PCM16 mono, 20 ms frames), 24 kHz playback, local RMS VAD |
 | `replay.py` | T02: streams recorded clips in real time, writes the CSV and the agent's audio |
 | `mix.py` | WAV I/O and noise mixing at a target SNR (pure Python) |
+| `canned.py` | T03: `search_knowledge` declaration from `contracts/tools.json` + canned S01 results |
+| `bargein.py` | T03: interrupts the agent's answer with a second clip and times the stop |
 | `helpers.py` | Pure, unit-tested helpers (levels, speech bounds, mixing, playback buffer) |
 | `audio/` | Your test clips + noise file (gitignored, not committed) |
 | `out/` | CSVs and agent audio from replay runs (gitignored) |
@@ -65,6 +67,22 @@ uv run python spike/live_cli.py --mode replay --audio spike/audio --noise spike/
 - `false_starts`: replies the server began during a pause *inside* the question and then cut off (`interrupted`). These are why live answers felt "broken in between".
 - `speech_end_ms`: where speech ends in the clip. The threshold is 10× the clip's quietest-10% level, not the median, which marked the end ~0.7 s early on Day 1.
 - `error`: why a turn failed (timeout, API error). One failed clip doesn't stop the batch.
+
+## Tools and barge-in (T03)
+Every mode now declares **one** tool, `search_knowledge`, read from `contracts/tools.json`. When the model calls it, the CLI prints `query_original`, `query_en` and `service_id`, and returns three canned S01 chunks: SOP-FTTH-07 (EN, safety + LOS thresholds), the Tamil NOC night-shift chat about CAB-C14, and ticket TKT-5521. Any other tool name gets an error result. `--no-tools` gives the T02 baseline.
+
+```powershell
+# hero question (06_tanglish = S01) with the tool, quiet + noisy
+uv run python spike/live_cli.py --mode replay --clips 06_tanglish 02_ta --noise spike/audio/noise_street.wav --snr 10 --model gemini-3.8-live
+# barge-in, 5 repetitions
+uv run python spike/live_cli.py --mode bargein --model gemini-3.8-live
+```
+- Replay CSV columns for tools: `tool_calls` (JSON name + args), `tool_ms` (tool_call received → tool_response sent; canned, so ~0), and `post_tool_ttfa_ms` (tool_response sent → first audio after it).
+- **Barge-in:** streams `--long-clip` (default `06_tanglish`). Once the answer has played for `--barge-delay-s` (default 1.5 s, counted from the first audio *after* the tool response if a tool was called), it streams `--barge-clip` (default `10_en`). A simulated speaker drains playback in real time. Output: `spike/out/bargein_<model>_<variant>_<timestamp>.csv` and a p50 line:
+  - `stop_ms`: barge clip's first voiced frame sent → server `interrupted`;
+  - `clear_ms`: `interrupted` → playback buffer flushed (local);
+  - `dropped_ms`: unplayed audio thrown away;
+  - `reply_done`: the server had already finished generating when you barged in. It then sends **no** `interrupted`, so the client must flush playback on its own speech detection (input for T14).
 
 ### How TTFA is measured (mic mode)
 `TTFA_MS` = time from **local end of speech** to the **first audio chunk received** from Live (before the playback buffer, so it excludes device output latency of roughly 20–60 ms).

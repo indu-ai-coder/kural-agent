@@ -101,6 +101,7 @@ class TurnRecorder:
             self.tool_ms.append((time.perf_counter() - t0) * 1000)
         await self.session.send_tool_response(function_responses=responses)
         self.tool_sent_t = time.perf_counter()
+        self.post_tool_audio_t = None  # post-tool TTFA is measured from the *last* response
         self.complete_t = None  # the turn continues after the tool response
 
     def _handle_content(self, content: types.LiveServerContent, now: float) -> None:
@@ -306,7 +307,12 @@ async def replay_all(args, settings: Settings, variant: Variant, tool_handler=No
 def print_row(row: dict) -> None:
     """One progress line per turn."""
     status = row.get("error") or f"TTFA_MS={row.get('ttfa_ms')} turn_ms={row.get('turn_ms')}"
-    tools = f" tools={row['tool_calls']}" if row.get("tool_calls") else ""
+    tools = ""
+    if row.get("tool_calls"):
+        tools = (
+            f"\n    TOOLS: {row['tool_calls']} tool_ms={row.get('tool_ms')} "
+            f"post_tool_ttfa_ms={row.get('post_tool_ttfa_ms')}"
+        )
     print(
         f"  {row['clip']:<14} {row['noise']:<7} {status} false_starts={row.get('false_starts')}"
         f"{tools}\n    USER : {row.get('user_transcript', '')}\n"

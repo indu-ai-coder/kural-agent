@@ -24,7 +24,7 @@
 | [ ] | Record 10 clips (5 TA, 3 Tanglish, 2 EN, 16 kHz mono) + 1 street-noise file → `spike/audio/` | You | 30 min; phone voice memos are fine |
 | [x] | T01 Live CLI (mic → Gemini Live → speaker) | CC | Text smoke test passed (Tamil audio, 920 ms); run the spoken checklist in `spike/README.md` |
 | [x] | T02 replay + noise + CSV | CC | Both models run: TTFA p50 2.5-flash 1.8 s, 3.8-live 1.3 s (quiet ≈ street @10 dB); see prompt-log T02 |
-| [ ] | T03 dummy tool + barge-in | CC | |
+| [x] | T03 dummy tool + barge-in | CC | search_knowledge called on every hero turn; barge-in p50 3.8-live 481 ms, 2.5-flash 553 ms |
 | [ ] | **GATE (by 14:00):** model, region, VAD in `docs/spike-report.md` | You | Go / narrow / fallback |
 | [ ] | Create Firestore `(default)` DB in the gate's region | You + CC | Region can't change later |
 | [x] | Write 10 scenarios in `data/spec/scenarios.yaml` (format: `scenarios.example.yaml`) | **You** | CC drafted (`Kural-Field-Scenarios-Draft.docx`), human accepted 30 Nov with defaults; 10-min human pass on sample questions + S01/S02/S05 still open |

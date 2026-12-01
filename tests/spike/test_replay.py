@@ -152,3 +152,22 @@ def test_build_config_applies_variant():
     assert cfg.thinking_config.thinking_budget == 0
     assert cfg.tools == [tool]
     assert cfg.output_audio_transcription is not None
+
+
+async def test_post_tool_ttfa_is_measured_from_the_last_tool_response():
+    session = FakeSession()
+    rec = TurnRecorder(session, tool_handler=lambda call: {"results": []})
+    rec.speech_end_t = time.perf_counter()
+
+    def tool_msg(call_id: str) -> types.LiveServerMessage:
+        call = types.FunctionCall(id=call_id, name="search_knowledge", args={})
+        return types.LiveServerMessage(tool_call=types.LiveServerToolCall(function_calls=[call]))
+
+    await rec.handle(tool_msg("a"))
+    await rec.handle(audio_msg())
+    first_response_t = rec.tool_sent_t
+    await rec.handle(tool_msg("b"))  # second search in the same turn
+    assert rec.post_tool_audio_t is None and rec.tool_sent_t >= first_response_t
+    await rec.handle(audio_msg())
+    assert rec.post_tool_audio_t >= rec.tool_sent_t
+    assert result_row(rec, clip(), {})["post_tool_ttfa_ms"] >= 0

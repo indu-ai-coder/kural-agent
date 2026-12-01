@@ -5,9 +5,12 @@
     uv run python spike/live_cli.py --mode replay --noise spike/audio/noise_street.wav
         --snr 10 --model <id>      (one line; clips come from --audio, default spike/audio)
 
+    uv run python spike/live_cli.py --mode bargein --model <id>   (T03, 5 repetitions)
+
 Mic mode prints USER:/AGENT: transcripts and TTFA_MS=<n> per turn (local end of speech → first
 audio chunk received). Use headphones: on speakers the agent hears itself and interrupts itself.
-Replay mode writes spike/out/<model>_<timestamp>.csv (see replay.py).
+Replay mode writes spike/out/<model>_<timestamp>.csv (see replay.py); bargein mode see bargein.py.
+All modes declare `search_knowledge` with canned S01 results (canned.py); --no-tools turns it off.
 """
 
 from __future__ import annotations
@@ -19,6 +22,7 @@ import sys
 import time
 from pathlib import Path
 
+from canned import handle_tool_call, load_declarations
 from google.genai import types
 from helpers import calibrated_threshold, duration_seconds, is_clean_close, noise_floor, rms
 from session import (
@@ -68,6 +72,7 @@ class Spike:
         self.ttfa_ms: list[int] = []
         self.peak_rms = 0.0  # loudest mic frame since the last reply started (diagnostics)
         self._in_reply = False  # True from a reply's first audio chunk to turn end/interrupt
+        self._tool_sent_t: float | None = None  # for post-tool TTFA
 
     async def send_mic(self) -> None:
         """Stream every 20 ms mic frame to Live; feed the local VAD on the way."""
@@ -106,11 +111,26 @@ class Spike:
         while True:
             try:
                 async for msg in self.session.receive():
+                    if msg.tool_call:
+                        await self._answer_tools(msg.tool_call.function_calls or [])
                     self._handle(msg)
             except Exception as exc:
                 if is_clean_close(exc):
                     raise SessionEnded("connection closed by server") from exc
                 raise
+
+    async def _answer_tools(self, calls: list[types.FunctionCall]) -> None:
+        """Answer tool calls with canned results; print tool latency."""
+        self.transcript.flush()
+        t0 = time.perf_counter()
+        responses = [
+            types.FunctionResponse(id=c.id, name=c.name, response=handle_tool_call(c))
+            for c in calls
+        ]
+        await self.session.send_tool_response(function_responses=responses)
+        self._tool_sent_t = time.perf_counter()
+        names = ", ".join(c.name or "?" for c in calls)
+        print(f"[tool] {names}: tool_ms={(self._tool_sent_t - t0) * 1000:.1f}", flush=True)
 
     def _handle(self, msg: types.LiveServerMessage) -> None:
         if msg.go_away:
@@ -141,6 +161,10 @@ class Spike:
             self._in_reply = False
 
     def _on_audio(self, pcm: bytes) -> None:
+        if self._tool_sent_t is not None:
+            post_ms = (time.perf_counter() - self._tool_sent_t) * 1000
+            print(f"[tool] post-tool TTFA_MS={post_ms:.0f}", flush=True)
+            self._tool_sent_t = None
         if not self._in_reply:  # measure once, on the first chunk of each reply
             self._in_reply = True
             self._measure_ttfa(time.perf_counter())
@@ -208,16 +232,25 @@ async def run_mic(args: argparse.Namespace, settings: Settings, variant: Variant
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     p = argparse.ArgumentParser(description="Gemini Live spike CLI")
-    p.add_argument("--mode", choices=["mic", "replay"], default="mic")
+    p.add_argument("--mode", choices=["mic", "replay", "bargein"], default="mic")
     p.add_argument("--model", help="override LIVE_MODEL_ID (to compare two models)")
+    p.add_argument("--no-tools", action="store_true", help="declare no tools (T02 baseline)")
     add_variant_args(p)
     replay = p.add_argument_group("replay mode")
     replay.add_argument("--audio", type=Path, default=Path("spike/audio"), help="clip folder")
     replay.add_argument("--noise", type=Path, help="noise WAV: also runs every clip noisy")
     replay.add_argument("--snr", type=float, default=10.0, help="noisy-condition SNR in dB")
-    replay.add_argument("--repeats", type=int, default=1, help="runs per clip and condition")
+    replay.add_argument(
+        "--repeats", type=int, help="runs per clip and condition (replay 1, bargein 5)"
+    )
     replay.add_argument("--clips", nargs="+", help="only these clip names, e.g. 06_tanglish")
     replay.add_argument("--out", type=Path, default=Path("spike/out"), help="CSV + audio folder")
+    barge = p.add_argument_group("bargein mode")
+    barge.add_argument("--long-clip", default="06_tanglish", help="question to interrupt")
+    barge.add_argument("--barge-clip", default="10_en", help="clip that interrupts")
+    barge.add_argument(
+        "--barge-delay-s", type=float, default=1.5, help="answer playback before barging in"
+    )
     p.add_argument(
         "--vad-threshold",
         type=float,
@@ -235,6 +268,8 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     p.add_argument("--output-device", help="sounddevice output device index or name")
     p.add_argument("--list-devices", action="store_true", help="print audio devices and exit")
     args = p.parse_args(argv)
+    if args.repeats is None:
+        args.repeats = 5 if args.mode == "bargein" else 1
     for name in ("input_device", "output_device"):
         value = getattr(args, name)
         if value is not None and value.isdigit():
@@ -252,12 +287,18 @@ def main() -> None:
         print(list_devices())
         return
     settings = get_settings()
-    variant = variant_from_args(args)
+    tools = [] if args.no_tools else load_declarations()
+    handler = None if args.no_tools else handle_tool_call
+    variant = variant_from_args(args, tools)
     with contextlib.suppress(KeyboardInterrupt):
         if args.mode == "replay":
             from replay import replay_all
 
-            asyncio.run(replay_all(args, settings, variant))
+            asyncio.run(replay_all(args, settings, variant, handler))
+        elif args.mode == "bargein":
+            from bargein import run_bargein
+
+            asyncio.run(run_bargein(args, settings, variant, handler))
         else:
             asyncio.run(run_mic(args, settings, variant))
 

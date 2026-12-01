@@ -52,6 +52,8 @@ class Variant:
             parts.append(f"end{self.end_sensitivity}")
         if self.thinking_budget is not None:
             parts.append(f"think{self.thinking_budget}")
+        if self.tools:
+            parts.append("tools")
         return "-".join(parts) or "default"
 
 

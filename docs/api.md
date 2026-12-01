@@ -52,6 +52,9 @@ config = types.LiveConnectConfig(
 #          server_content.model_turn.parts[].inline_data (audio), server_content.interrupted,
 #          server_content.input_transcription / output_transcription, server_content.turn_complete,
 #          tool_call.function_calls[], session_resumption_update, go_away, usage_metadata
+# tools:   seen in T02/T03: tool_call names can arrive as `default_api:<name>` (gemini-3.8-live), so
+#          strip the prefix; both models also call tools that are only named in the prompt, so
+#          answer unknown names with an error result instead of dropping the call.
 # reply:   session.send_tool_response(function_responses=[types.FunctionResponse(id=..., name=..., response={...})])
 ```
 
