@@ -11,6 +11,7 @@ Throwaway code to prove that Gemini Live native audio on Vertex AI understands T
 | `mix.py` | WAV I/O and noise mixing at a target SNR (pure Python) |
 | `canned.py` | T03: `search_knowledge` declaration from `contracts/tools.json` + canned S01 results |
 | `bargein.py` | T03: interrupts the agent's answer with a second clip and times the stop |
+| `compare.py` | Before/after table from replay CSVs: TTFA, acknowledgements (fillers), reply script |
 | `helpers.py` | Pure, unit-tested helpers (levels, speech bounds, mixing, playback buffer) |
 | `audio/` | Your test clips + noise file (gitignored, not committed) |
 | `out/` | CSVs and agent audio from replay runs (gitignored) |
@@ -61,12 +62,22 @@ uv run python spike/live_cli.py --mode replay --audio spike/audio --noise spike/
 
 **Comparing settings** (all modes): `--thinking-budget 0`, `--end-sensitivity high|low`, `--start-sensitivity high|low`, `--silence-ms 300`. The settings appear in the CSV `variant` column and the file name, e.g. `<model>_think0_<timestamp>.csv`.
 
-**CSV columns:** `clip, lang, noise, snr_db, model, user_transcript, agent_transcript, ttfa_ms, tool_calls, turn_ms, error`, then extras: `variant, false_starts, speech_end_ms, tool_ms, post_tool_ttfa_ms, connect_ms`.
+**CSV columns:** `clip, lang, noise, snr_db, model, user_transcript, agent_transcript, ttfa_ms, tool_calls, turn_ms, error`, then extras: `variant, false_starts, speech_end_ms, tool_ms, post_tool_ttfa_ms, connect_ms, prompt, voice`. File names carry the variant, prompt version and voice, e.g. `gemini-3.8-live_v3_kore_<timestamp>.csv`.
 - `ttfa_ms`: the clip's last voiced frame was *sent* → first audio chunk of the **final** reply.
 - `turn_ms`: same start → the final `turn_complete`.
 - `false_starts`: replies the server began during a pause *inside* the question and then cut off (`interrupted`). These are why live answers felt "broken in between".
 - `speech_end_ms`: where speech ends in the clip. The threshold is 10× the clip's quietest-10% level, not the median, which marked the end ~0.7 s early on Day 1.
 - `error`: why a turn failed (timeout, API error). One failed clip doesn't stop the batch.
+
+### Comparing prompts and voices
+Prompt and voice come from `.env` (`PROMPT_LIVE_SYSTEM`, `LIVE_VOICE_NAME`). Override them for one run in PowerShell:
+```powershell
+$env:PROMPT_LIVE_SYSTEM="live_system_v3"; $env:LIVE_VOICE_NAME="Kore"
+uv run python spike/live_cli.py --mode replay --no-tools --noise spike/audio/noise_street.wav --snr 10 --model gemini-3.8-live
+Remove-Item Env:PROMPT_LIVE_SYSTEM, Env:LIVE_VOICE_NAME
+uv run python spike/compare.py spike/out/<before>.csv spike/out/<after>.csv
+```
+`compare.py` counts acknowledgement *sentences* ("Oru nimisham, check panren." is one). It reports turns that repeat one, turns that open with one, and acks with no tool call. It also checks script per clip language: ta → Tamil script, en → no Tamil script, tanglish → English letters.
 
 ## Tools and barge-in (T03)
 Every mode now declares **one** tool, `search_knowledge`, read from `contracts/tools.json`. When the model calls it, the CLI prints `query_original`, `query_en` and `service_id`, and returns three canned S01 chunks: SOP-FTTH-07 (EN, safety + LOS thresholds), the Tamil NOC night-shift chat about CAB-C14, and ticket TKT-5521. Any other tool name gets an error result. `--no-tools` gives the T02 baseline.

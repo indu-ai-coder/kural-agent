@@ -172,3 +172,35 @@ How prompts evolved: runtime prompts (`/prompts`) and Claude Code task prompts (
   - One 2.5-flash quiet row from the first run has TTFA −882 ms: the model began its reply (and the tool call) during a pause inside the question, before the clip's speech ended, and was not cut off. That's a real behaviour (the question was answered early), not a clock error.
   - pytest 115 passed; ruff check + format clean.
 - Human review needed on: listen to the barge-in behaviour and hero answers (`spike/out/audio/06_tanglish_*`); fill the Feature checks table in docs/spike-report.md (barge-in, tool round trip, TTFA) and apply the gate. Model choice: 3.8-live is faster, meets the barge-in target, invents fewer facts and transcribes better, but replies in romanised Tanglish to Tamil script and has longer turns. 2.5-flash is GA and replies in Tamil script, but invents results without tools and misses the barge-in target slightly.
+
+### 2026-12-01 10:24 IST · P-1 · live_system_v2 → v3 (fillers, answer first, script, certainty)
+- Prompt given (excerpt): "Create prompts/live_system_v3.md from v2 (keep v2): remove the fixed filler; allow one short, varied acknowledgement only when a tool call will take noticeable time, never repeated in a turn; start with the answer when possible; reply in the engineer's language and script; sound certain only when a tool result supports it. Set PROMPT_LIVE_SYSTEM=live_system_v3 and LIVE_MODEL_ID=gemini-3.8-live in .env.example. Re-run T02 replay on gemini-3.8-live with LIVE_VOICE_NAME=Kore, then Aoede, saving audio per voice. Log v2 → v3 …"
+- What I (Claude Code) did: new `prompts/live_system_v3.md` (v2 kept). `.env.example` and the `Settings` defaults now use `LIVE_MODEL_ID=gemini-3.8-live` (gate decision 28) and `PROMPT_LIVE_SYSTEM=live_system_v3`. Replay CSVs and file names now carry `prompt` and `voice` (`<model>_v3_kore_<ts>.csv`, `<clip>_<noise>_<model>_v3_kore.wav`). New `spike/compare.py`: before/after table counting acknowledgement *sentences*, repeats, acks with no tool call, and reply script vs clip language. The spike now strips any `<namespace>:` tool prefix (new ones seen: `thinker:`, `thendral_connect:`); docs/api.md §2 updated. 18 new tests (133 total). Your local `.env` is unchanged: the runs set the values as environment variables.
+- Key decisions + why: the T02 rerun uses `--no-tools`, the exact conditions of the v2 baseline (`gemini-3.8-live_20261201-081121.csv`, default voice), so the before/after is like-for-like. A small hero run with `search_knowledge` (06_tanglish + 02_ta, quiet/street) checks the "ack only before a slow tool" rule against the T03 v2 tool run. Script rule used for scoring: ta → Tamil script, en → no Tamil script, tanglish → English letters.
+- Changed vs previous version (v2 → v3 diff summary):
+  - Removed "If you are about to use a tool, first say a very short filler … 'Oru nimisham, check panren.'"
+  - Added: one short, *varied* acknowledgement only before a slow tool call, at most once per turn, never after a tool result or when the answer is ready.
+  - Added "Start with the answer whenever you can".
+  - The Language section became "Language and script": Tamil → Tamil script, Tanglish → English letters, English → English only, no mixed scripts.
+  - Added "Sound certain only when a tool result supports it" (say "Innum check pannala" / "I couldn't check" otherwise).
+  - Added "Never say tool or function names out loud" (v2 runs had "run_diagnostics called").
+- Measured effect (gemini-3.8-live, us-central1, VAD 500 ms, 10 clips × quiet/street @10 dB, 1 run each; `uv run python spike/compare.py …`):
+  | Run (no tools) | Turns OK | TTFA p50 quiet / street | Ack sentences | Turns with ack | Repeated in a turn | Opens with ack | Script match |
+  |---|---|---|---|---|---|---|---|
+  | v2, default voice (before) | 19/20 | 1284 / 1262 ms | **28** | 18/19 | **8** | 17 | **10/19** |
+  | v3, Kore | 19/20 | 1379 / 1759 ms | **12** | 8/19 | **2** | 8 | **17/19** |
+  | v3, Aoede | 19/20 | 1384 / 1268 ms | **18** | 11/19 | **4** | 11 | **17/19** |
+
+  | Hero with `search_knowledge` (4 turns each) | Turns with ack | Repeated | Script match | turn_ms p50 quiet / street |
+  |---|---|---|---|---|
+  | v2, default voice (T03) | 2/4 | 0 | 3/4 | 11.5 / 10.8 s |
+  | v3, Kore | 1/4 | 0 | 3/4 | 5.2 / 11.3 s |
+  | v3, Aoede | 0/4 | 0 | 4/4 | 12.0 / 9.2 s |
+  - **Fillers:** down 57% with Kore (28 → 12 sentences) and 36% with Aoede (28 → 18). The fixed "Oru nimisham, check panren" is gone; v3 says "பார்க்கிறேன்.", "Checking that now.", "Seri, check pannuren." instead. Every repeat left in v3 is a turn where the model called a tool it was **not given** (this run declares none) and got an error each time ("பார்க்கிறேன்.பார்க்கிறேன்.பார்க்கிறேன்." with `thinker:get_service`). With the real tool declared, no turn repeated. The counter also flags "Service ID sollunga, check pannuren" ("tell me the ID and I'll check"), which is a request rather than a filler, so the v3 numbers are slightly pessimistic.
+  - **Script:** 10/19 → 17/19. Tamil now comes back in Tamil script and English in English ("I haven't checked the van stock yet."). Both misses are `06_tanglish` answered in Tamil script.
+  - **Certainty:** v3 says what it couldn't check ("I couldn't check for open SRs right now", "Van la stock yevlo irukku nu naan check panna mudiyaadhu"). Two turns turned a failed tool call into "system/server is down", and one said "சரி, நான் அதை உறுதிப்படுத்துகிறேன்" ("OK, I'll confirm it") to a bare "confirm" with nothing proposed.
+  - **TTFA:** no gain from v3. Quiet p50 +95/+100 ms (Kore/Aoede); street +497 ms with Kore, +6 ms with Aoede. With one run per clip and a min–max of 353–2405 ms, these differences are inside run-to-run variance; repeat runs are needed before reading anything into the Kore street number.
+  - **New regression to review:** with Tamil script requested, Tamil replies became more formal and written-style ("மன்னிக்கவும், … தயவுசெய்து Service ID சொல்ல முடியுமா?") despite the "everyday spoken Tamil" line.
+  - Errors: Kore street 05_ta got a `go_away` (30 s left) right after connecting; Aoede street 07_tanglish got no reply within 30 s.
+  - pytest 133 passed; ruff check + format clean.
+- Human review needed on: **listen** to `spike/out/audio/*_v3_kore.wav` vs `*_v3_aoede.wav` and pick the voice (Tamil pronunciation, clarity in noise). Kore had fewer fillers in these runs, but n is small. Also decide whether the formal Tamil is acceptable or needs a v4 line (e.g. "spoken Chennai Tamil: 'sollunga', not 'tayavuseydhu … mudiyumaa'"). Set `LIVE_MODEL_ID` / `PROMPT_LIVE_SYSTEM` / `LIVE_VOICE_NAME` in your own `.env`.

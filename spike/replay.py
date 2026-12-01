@@ -49,6 +49,7 @@ CSV_COLUMNS = [
     "ttfa_ms", "tool_calls", "turn_ms", "error",
     # extras beyond the T02 spec, needed for the gate and T03
     "variant", "false_starts", "speech_end_ms", "tool_ms", "post_tool_ttfa_ms", "connect_ms",
+    "prompt", "voice",
 ]  # fmt: skip
 
 ToolHandler = Callable[[types.FunctionCall], dict]
@@ -261,6 +262,19 @@ def conditions(noise: Path | None, snr: float) -> list[tuple[str, float | None, 
     return out
 
 
+def run_tag(variant_tag: str, prompt: str, voice: str) -> str:
+    """File-name tag for a run: variant (unless default), prompt version, voice (if set).
+
+    >>> run_tag("tools", "live_system_v3", "Kore")
+    'tools_v3_kore'
+    """
+    parts = [] if variant_tag == "default" else [variant_tag]
+    parts.append(prompt.rsplit("_", 1)[-1] if "_v" in prompt else prompt)
+    if voice:
+        parts.append(voice.lower())
+    return "_".join(parts)
+
+
 async def replay_all(args, settings: Settings, variant: Variant, tool_handler=None) -> Path:  # noqa: ANN001
     """Replay every clip x condition x repeat; write the CSV and agent audio; return CSV path."""
     model = args.model or settings.live_model_id
@@ -269,11 +283,15 @@ async def replay_all(args, settings: Settings, variant: Variant, tool_handler=No
     clips = list_clips(args.audio, args.noise, args.clips)
     out_dir = args.out
     stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
-    tag = "" if variant.tag() == "default" else f"_{variant.tag()}"
+    voice = settings.live_voice_name
+    tag = "_" + run_tag(variant.tag(), settings.prompt_live_system, voice)
     csv_path = out_dir / f"{model}{tag}_{stamp}.csv"
     out_dir.mkdir(parents=True, exist_ok=True)
     rows: list[dict] = []
-    print(f"[replay] model={model} variant={variant.tag()} clips={len(clips)} -> {csv_path}")
+    print(
+        f"[replay] model={model} variant={variant.tag()} prompt={settings.prompt_live_system} "
+        f"voice={voice or 'default'} clips={len(clips)} -> {csv_path}"
+    )
     with csv_path.open("w", newline="", encoding="utf-8-sig") as fh:
         writer = csv.DictWriter(fh, fieldnames=CSV_COLUMNS, extrasaction="ignore")
         writer.writeheader()
@@ -289,7 +307,8 @@ async def replay_all(args, settings: Settings, variant: Variant, tool_handler=No
                     base = {
                         "clip": path.stem, "lang": clip_lang(path.stem), "noise": noise_name,
                         "snr_db": "" if snr is None else snr, "model": model,
-                        "variant": variant.tag(),
+                        "variant": variant.tag(), "prompt": settings.prompt_live_system,
+                        "voice": voice or "default",
                     }  # fmt: skip
                     row, audio = await run_turn(client, model, config, clip, base, tool_handler)
                     rows.append(row)

@@ -36,7 +36,8 @@ def test_defaults(clean_env: pytest.MonkeyPatch) -> None:
     s = Settings(_env_file=None)
     assert s.sr_backend == "mock"
     assert s.netops_backend == "mock"
-    assert s.prompt_live_system == "live_system_v2"
+    assert s.prompt_live_system == "live_system_v3"
+    assert s.live_model_id == "gemini-3.8-live"
     assert s.pending_action_ttl_s == 120
     assert s.store_transcripts is True
     assert s.firestore_emulator_host is None

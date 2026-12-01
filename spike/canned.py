@@ -18,7 +18,6 @@ from kural.shared.models import SearchKnowledgeArgs, SearchKnowledgeResult, Sear
 
 TOOLS_JSON = Path(__file__).resolve().parents[1] / "contracts" / "tools.json"
 SPIKE_TOOLS = ("search_knowledge",)
-NAMESPACE_PREFIX = "default_api:"  # gemini-3.8-live sometimes prefixes names (T02)
 
 S01_CHUNKS = [
     SearchResultItem(
@@ -87,8 +86,12 @@ def search_knowledge(args: dict) -> dict:
 
 
 def tool_name(raw: str | None) -> str:
-    """Tool name without the `default_api:` namespace some models add."""
-    return (raw or "").removeprefix(NAMESPACE_PREFIX)
+    """Tool name without a namespace prefix.
+
+    gemini-3.8-live prefixes names with a namespace it makes up: `default_api:` (T02),
+    `thinker:` and `thendral_connect:` (v3 runs), so strip anything up to the last colon.
+    """
+    return (raw or "").rsplit(":", 1)[-1]
 
 
 def handle_tool_call(call: types.FunctionCall) -> dict:

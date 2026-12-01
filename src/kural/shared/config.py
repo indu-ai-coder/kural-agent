@@ -26,7 +26,7 @@ class Settings(BaseSettings):
     run_region: str = "us-central1"
 
     # ---- Models (IDs chosen at the Day-1 gate; never hard-code them elsewhere) ----
-    live_model_id: str = "gemini-live-2.5-flash-native-audio"
+    live_model_id: str = "gemini-3.8-live"  # gate decision 28; fallback 2.5-flash-native-audio
     live_voice_name: str = ""
     vad_silence_ms: int = 500
     embedding_model_id: str = "gemini-embedding-001"
@@ -58,7 +58,7 @@ class Settings(BaseSettings):
     retrieval_min_score: float = 0.55
     store_transcripts: bool = True
     log_level: LogLevel = "INFO"
-    prompt_live_system: str = "live_system_v2"
+    prompt_live_system: str = "live_system_v3"
 
     # ---- Cost estimate rates, USD per 1M tokens ----
     price_audio_in_per_m: float = 3.00

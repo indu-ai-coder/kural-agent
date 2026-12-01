@@ -2,8 +2,15 @@
 
 from __future__ import annotations
 
+import pytest
 from bargein import BargeState, barge_due, make_interrupt_hook
-from canned import S01_CHUNKS, handle_tool_call, load_declarations, search_knowledge
+from canned import (
+    S01_CHUNKS,
+    handle_tool_call,
+    load_declarations,
+    search_knowledge,
+    tool_name,
+)
 from google.genai import types
 from helpers import PcmBuffer
 from replay import TurnRecorder
@@ -94,6 +101,20 @@ def test_interrupt_hook_ignores_false_starts_and_flushes_once():
     buffer.write(bytes(4800))
     hook(8.0)  # later interrupts don't overwrite the measurement
     assert state.interrupted_t == 7.0 and buffer.queued_ms == 100
+
+
+@pytest.mark.parametrize(
+    ("raw", "name"),
+    [
+        ("search_knowledge", "search_knowledge"),
+        ("default_api:search_knowledge", "search_knowledge"),
+        ("thendral_connect:get_open_requests", "get_open_requests"),
+        ("thinker:get_service", "get_service"),
+        (None, ""),
+    ],
+)
+def test_tool_name_strips_any_namespace(raw, name):
+    assert tool_name(raw) == name
 
 
 def test_default_api_prefix_is_stripped():
