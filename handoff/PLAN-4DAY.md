@@ -26,7 +26,7 @@
 | [x] | T02 replay + noise + CSV | CC | Both models run: TTFA p50 2.5-flash 1.8 s, 3.8-live 1.3 s (quiet ≈ street @10 dB); see prompt-log T02 |
 | [x] | T03 dummy tool + barge-in | CC | search_knowledge called on every hero turn; barge-in p50 3.8-live 481 ms, 2.5-flash 553 ms |
 | [x] | **GATE (by 14:00):** model, region, VAD in `docs/spike-report.md` | You | PASS: gemini-3.8-live, us-central1, VAD 500 ms (decision 28); human to confirm by listening |
-| [ ] | Create Firestore `(default)` DB in the gate's region | You + CC | Region can't change later |
+| [x] | Create Firestore `(default)` DB in the gate's region | You + CC | Created 1 Dec in us-central1 (Native, free tier) |
 | [x] | Write 10 scenarios in `data/spec/scenarios.yaml` (format: `scenarios.example.yaml`) | **You** | CC drafted (`Kural-Field-Scenarios-Draft.docx`), human accepted 30 Nov with defaults; 10-min human pass on sample questions + S01/S02/S05 still open |
 | [ ] | T04a deterministic seed (services, line state, van stock, diag rules) | CC | |
 | [ ] | T08 ops-mock service + `scripts/seed.py` | CC | |
