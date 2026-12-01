@@ -235,3 +235,18 @@ How prompts evolved: runtime prompts (`/prompts`) and Claude Code task prompts (
 - Changed vs previous version: no runtime prompt changed.
 - Measured effect: pytest 207 passed (60 new: 32 pure + 28 emulator, emulator suite ~7 s); ruff clean. Smoke run of the real app (scripts/seed.py --reset → uvicorn → HTTP): seeded 30/30/40 docs, S02 diagnostics "Wi-Fi 2.4 GHz channel 6 congested (14 neighbours)", SR-20001 created with its /ui deep link, OpenAPI version 2.1.0. `docker build` not run: Docker Desktop's engine wasn't running (Cloud Build builds it in T17).
 - Human review needed on: open a **new** terminal so JDK 25 is first on PATH (needed for `uv run pytest` to run the emulator tests locally); look at `/ui/services/SVC-88112` after a fix (demo-video candidate); the real Firestore is not seeded yet (`uv run python scripts/seed.py --reset --yes` when you want it).
+
+### 2026-12-01 23:38 IST · T09 · Adapter interfaces + mock adapters + contract test suite
+- Prompt given (excerpt): "… Keep the NetworkOpsAdapter interface exactly as in contracts/data-models.md (a TR-369/USP adapter comes later as NETOPS_BACKEND=usp). Run pytest + ruff, add a prompt-log entry per task, commit each to main, tick them in PLAN-4DAY.md."
+- What I (Claude Code) did:
+  - `src/kural/relay/adapters/base.py`: the three `runtime_checkable` Protocols exactly as contracts §3, plus `AdapterError(code, message)` with codes not_found / conflict / validation / unavailable.
+  - `mock.py`: `OpsMockClient` sends a Google ID token for audience OPS_MOCK_URL (skipped on localhost, fetched off the event loop, cached 45 min); timeout `ADAPTER_TIMEOUT_S`; one retry on 5xx or a timeout/connection error (POSTs are safe to retry thanks to Idempotency-Key); HTTP status → AdapterError code mapping. Also `MockServiceRequestAdapter`, `MockStockAdapter` and `MockNetworkOpsAdapter`.
+  - `factory.py`: picks by SR_BACKEND / STOCK_BACKEND / NETOPS_BACKEND; `sheets` raises NotImplementedError until T19.
+  - Reusable `tests/adapters/contract.py`: the three contract classes from the task spec, plus Protocol isinstance checks and "execute changes the next diagnostics".
+  - `test_mock_contract.py`: runs the suite through ops-mock in-process on the Firestore emulator.
+  - `test_mock_http.py`: retries, error mapping, auth header, path escaping, token cache, factory config, and a guard that nothing in `kural.relay` outside `adapters/` imports httpx.
+  - New config `ADAPTER_TIMEOUT_S` (default 3) in Settings, `.env.example` and CLAUDE.md §6.
+- Key decisions + why (decision 32): `NetworkOpsAdapter.execute` gains an explicit `service_id` first argument (human chose this). The contract's `RemoteActionCreate` has no service ID (the REST API carries it in the path), so as written the adapter couldn't know which service to fix. The rest of the interface is unchanged, and a future `NETOPS_BACKEND=usp` adapter maps service_id → device behind the same Protocol. The adapter timeout is config, not a literal (CLAUDE.md §7).
+- Changed vs previous version: no runtime prompt changed.
+- Measured effect: contract suite 16/16 green against the mock on the emulator; 15 HTTP-behaviour tests; pytest 238 passed with the emulator (195 passed + 43 skipped without it, as on CI); ruff clean.
+- Human review needed on: nothing blocking. When the relay is deployed (T17), its service account needs `roles/run.invoker` on ops-mock for the ID-token calls.

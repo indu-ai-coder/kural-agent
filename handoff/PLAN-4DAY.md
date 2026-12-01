@@ -30,7 +30,7 @@
 | [x] | Write 10 scenarios in `data/spec/scenarios.yaml` (format: `scenarios.example.yaml`) | **You** | CC drafted (`Kural-Field-Scenarios-Draft.docx`), human accepted 30 Nov with defaults; 10-min human pass on sample questions + S01/S02/S05 still open |
 | [x] | T04a deterministic seed (services, line state, van stock, diag rules) | CC | 30 services, 40 stock rows; scenario states pinned; contract 2.1 (decision 29) |
 | [x] | T08 ops-mock service + `scripts/seed.py` | CC | Contract-exact API + /ui pages; 60 tests (28 on the emulator, needs JDK 25) |
-| [ ] | T09 adapters (mock) + contract suite | CC | |
+| [x] | T09 adapters (mock) + contract suite | CC | Contract suite green on the emulator; execute(service_id, …) per decision 32 |
 
 ## Day 2 · Mon 30 Nov: knowledge and the relay
 | ✓ | Task | Owner | Notes |

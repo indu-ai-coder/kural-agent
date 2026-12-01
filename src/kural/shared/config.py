@@ -47,6 +47,7 @@ class Settings(BaseSettings):
     netops_backend: Literal["mock"] = "mock"
     ops_mock_url: str = "http://localhost:8081"
     ops_mock_public_url: str = "http://localhost:8081"
+    adapter_timeout_s: float = 3.0
     sheets_spreadsheet_id: str = ""
     sheets_sr_range: str = "ServiceRequests!A1:O"
     sheets_stock_range: str = "VanStock!A1:G"
