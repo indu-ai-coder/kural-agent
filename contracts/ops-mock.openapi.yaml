@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Field Ops Systems (mock)
-  version: 2.0.0
+  version: 2.1.0
   description: >
     Mock field-operations backend for the Kural demo (fictional operator "Thendral Connect",
     Chennai South zone): customer services, read-only network diagnostics, remote fixes,
@@ -23,7 +23,7 @@ paths:
         "404": { description: not found }
   /services/{service_id}/diagnostics:
     get:
-      summary: Read-only diagnostics from mock_line_state, flagged with data/seed/diag_rules.json
+      summary: Read-only diagnostics from mock_line_state, flagged with data/seed/diag_rules.json (flag rules in data-models.md §1)
       parameters:
         - { name: service_id, in: path, required: true, schema: { type: string } }
         - { name: scope, in: query, schema: { type: string, enum: [line, wifi, dth, all], default: all } }
@@ -97,7 +97,7 @@ components:
         plan: { type: string, example: Fibre 300 }
         zone: { type: string, example: CHS }
         area: { type: string, example: Velachery }
-        cabinet_id: { type: string, example: CAB-C14 }
+        cabinet_id: { type: [string, "null"], example: CAB-C14, description: "Street cabinet (FTTH); null for DTH" }
         devices: { type: array, items: { $ref: "#/components/schemas/Device" } }
         status: { type: string, enum: [active, suspended] }
         open_requests: { type: integer }
@@ -120,14 +120,15 @@ components:
             channel: { type: integer }
             neighbours_on_channel: { type: integer }
             clients: { type: integer }
-            flag: { type: string, enum: [ok, congested] }
+            mesh_backhaul: { type: [string, "null"], enum: [ok, weak, null], description: "Mesh node link to the ONT; null without a mesh node" }
+            flag: { type: string, enum: [ok, congested, weak_backhaul] }
         dth:
           type: [object, "null"]
           properties:
             signal_quality_pct: { type: integer }
             entitlement_ok: { type: boolean }
             stb_error: { type: [string, "null"], example: E-48 }
-            flag: { type: string, enum: [ok, weak_signal, entitlement] }
+            flag: { type: string, enum: [ok, weak_signal, entitlement, stb_fault] }
         summary_en: { type: string, example: "Line OK; Wi-Fi channel 6 congested (14 neighbours)" }
     RemoteActionCreate:
       type: object

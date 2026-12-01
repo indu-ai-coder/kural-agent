@@ -76,7 +76,7 @@ class Service(Strict):
     plan: str
     zone: str
     area: str
-    cabinet_id: str
+    cabinet_id: str | None  # null for DTH (no street cabinet), decision 29
     devices: list[Device]
     status: Literal["active", "suspended"]
     open_requests: int
@@ -93,14 +93,15 @@ class WifiDiag(Strict):
     channel: int
     neighbours_on_channel: int
     clients: int
-    flag: Literal["ok", "congested"]
+    mesh_backhaul: Literal["ok", "weak"] | None = None
+    flag: Literal["ok", "congested", "weak_backhaul"]
 
 
 class DthDiag(Strict):
     signal_quality_pct: int
     entitlement_ok: bool
     stb_error: str | None = None
-    flag: Literal["ok", "weak_signal", "entitlement"]
+    flag: Literal["ok", "weak_signal", "entitlement", "stb_fault"]
 
 
 class Diagnostics(Strict):
@@ -211,6 +212,7 @@ class LineState(Lenient):
     optical_rx_dbm: float | None = None
     wifi: dict[str, Any] | None = None
     dth: dict[str, Any] | None = None
+    after: dict[str, dict[str, Any]] | None = None  # remote-fix overrides from the seed
     updated_at: datetime | None = None
 
 
@@ -380,7 +382,7 @@ class GetServiceResult(Lenient):
     service_type: ServiceType
     plan: str
     area: str
-    cabinet_id: str
+    cabinet_id: str | None = None
     devices: list[Device]
     open_requests: int = 0
 

@@ -10,12 +10,13 @@ Domain (decisions 21–22): field engineers of a **fictional** broadband and DTH
 |---|---|---|---|
 | `kb_docs` | `doc_id` | source_type, title, lang, uri, service_tags[], cabinet_ids[], updated_at | ingest |
 | `kb_chunks` | `chunk_id` = `{doc_id}#{n:03d}` | doc_id, source_type (`sop\|manual\|ticket\|chat\|wiki`), title, lang (`en\|ta\|mixed`), text, summary_en, service_tags[] (`ftth\|wifi\|dth`), cabinet_ids[], safety_critical (bool), uri, **embedding: Vector(EMBEDDING_DIM)**, updated_at | ingest |
-| `services` | `service_id` | service_type (`ftth\|dth`), plan, zone, area, cabinet_id, devices[{device_id, kind (`ont\|router\|mesh\|stb\|lnb\|dish`), model}], status (`active\|suspended`) | seed |
-| `mock_line_state` | `service_id` | ont_status (`online\|los\|offline`), optical_rx_dbm, wifi{band, channel, neighbours_on_channel, clients}, dth{signal_quality_pct, entitlement_ok, stb_error}, updated_at | seed / ops-mock |
+| `services` | `service_id` | service_type (`ftth\|dth`), plan, zone, area, cabinet_id (`CAB-C11`…`CAB-C16`; **null for DTH**, which has no street cabinet), devices[{device_id, kind (`ont\|router\|mesh\|stb\|lnb\|dish`), model}], status (`active\|suspended`) | seed |
+| `mock_line_state` | `service_id` | ont_status (`online\|los\|offline`), optical_rx_dbm, wifi{band, channel, neighbours_on_channel, clients, mesh_backhaul (`ok\|weak\|null`)}, dth{signal_quality_pct, entitlement_ok, stb_error}, after{`<action>`: {field overrides applied after that remote fix's default effect}}, updated_at | seed / ops-mock |
 | `mock_van_stock` | `{location}:{part_no}` | part_no, name, name_ta, qty, location (`VAN-xx` or `STORE-CHS`), compatible_service_types[], lead_time_days | seed / ops-mock |
 | `mock_service_requests` | `sr_id` | ServiceRequest (see OpenAPI) + idempotency_key | ops-mock |
 | `mock_remote_actions` | `action_id` | RemoteAction (see OpenAPI) + idempotency_key | ops-mock |
 | `mock_idempotency` | key | response_json, created_at | ops-mock |
+| `mock_counters` | `service_requests` \| `remote_actions` | next (int; SR-20001…, RA-0001…, incremented in a transaction) | ops-mock |
 | `pending_actions` | `confirmation_id` (`ca_` + 12 chars) | session_id, uid_hash, action_type (`create_service_request\|remote_fix\|capture_note`), payload, readback_text, propose_turn (int), status (`pending\|committed\|cancelled\|expired\|failed`; *refused is an outcome, never stored*), refusals (int), expires_at, external_id, url, backend, post_check (remote_fix only), created_at, decided_at, decided_via (`voice\|ui`) | relay guard |
 | `sessions` | `session_id` | uid_hash, model_id, started_at, ended_at, turns, writes_committed, resume_handle, lang_counts{} | relay |
 | `turns` | `{session_id}_{turn:04d}` | turn_id, lang_detected, transcript_in, transcript_out (only if STORE_TRANSCRIPTS), tools[{name, ms, status}], citations[chunk_id], ttfa_ms, hops{...}, grounded, usage{input_audio_tokens, output_audio_tokens, input_text_tokens, output_text_tokens}, cost_est_usd | relay metrics |
@@ -24,6 +25,13 @@ Domain (decisions 21–22): field engineers of a **fictional** broadband and DTH
 **Vector index:** one single-field vector index on `kb_chunks.embedding` (flat, COSINE, dimension = EMBEDDING_DIM). **No Firestore pre-filters**: service-tag, cabinet and source-type filtering happens in Python after KNN (the corpus is small), so no composite vector indexes are needed.
 
 **Diagnostic rules** (`data/seed/diag_rules.json`, loaded by ops-mock, never hard-coded): `optical_low_dbm` (−27), `optical_los_dbm` (−30), `wifi_congested_neighbours` (10), `dth_weak_signal_pct` (40). They must match the values written in the SOPs.
+
+**Flags** (first match wins, decision 29):
+- line: `los` if ont_status is `los` or optical_rx_dbm ≤ `optical_los_dbm`; `offline` if ont_status is `offline`; `low_power` if optical_rx_dbm < `optical_low_dbm`; else `ok`.
+- wifi: `congested` if neighbours_on_channel > `wifi_congested_neighbours`; `weak_backhaul` if mesh_backhaul is `weak`; else `ok`.
+- dth: `entitlement` if not entitlement_ok; `weak_signal` if signal_quality_pct < `dth_weak_signal_pct`; `stb_fault` if an stb_error remains; else `ok`.
+
+**Remote-fix effects** (deterministic; then the service's `after.<action>` overrides from the seed are applied): `change_wifi_channel` → band + channel from params, neighbours_on_channel = 2; `set_wifi_band` → band from params, channel 36 (5 GHz) or 1 (2.4 GHz), neighbours_on_channel = 2; `reboot_ont` → `offline` becomes `online`, `los` stays (a fibre fault can't be fixed remotely); `resync_dth_entitlement` → entitlement_ok = true and an `E-16` error clears; `reprovision_ont` → `online` if optical_rx_dbm > `optical_los_dbm`. Action/service-type fit and Wi-Fi channels follow the §4 rules (422 otherwise).
 
 ## 2. Tool results (returned to Gemini as `FunctionResponse.response`)
 Keep them small; every token adds latency.

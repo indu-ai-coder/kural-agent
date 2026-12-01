@@ -1,0 +1,442 @@
+[
+  {
+    "part_no": "ONT-GPON",
+    "name": "GPON dual-band ONT",
+    "name_ta": "ஜிபான் ONT",
+    "qty": 2,
+    "location": "VAN-07",
+    "compatible_service_types": [
+      "ftth"
+    ],
+    "lead_time_days": 0
+  },
+  {
+    "part_no": "MESH-NODE",
+    "name": "Dual-band mesh node",
+    "name_ta": "மெஷ் நோட்",
+    "qty": 3,
+    "location": "VAN-07",
+    "compatible_service_types": [
+      "ftth"
+    ],
+    "lead_time_days": 0
+  },
+  {
+    "part_no": "PATCH-SCAPC-3M",
+    "name": "SC/APC patch cord 3 m",
+    "name_ta": "பேட்ச் கார்டு 3 மீ",
+    "qty": 6,
+    "location": "VAN-07",
+    "compatible_service_types": [
+      "ftth"
+    ],
+    "lead_time_days": 0
+  },
+  {
+    "part_no": "PATCH-SCAPC-10M",
+    "name": "SC/APC patch cord 10 m",
+    "name_ta": "பேட்ச் கார்டு 10 மீ",
+    "qty": 4,
+    "location": "VAN-07",
+    "compatible_service_types": [
+      "ftth"
+    ],
+    "lead_time_days": 0
+  },
+  {
+    "part_no": "DROP-FIBRE-50M",
+    "name": "Drop fibre 50 m",
+    "name_ta": "டிராப் ஃபைபர் 50 மீ",
+    "qty": 0,
+    "location": "VAN-07",
+    "compatible_service_types": [
+      "ftth"
+    ],
+    "lead_time_days": 1
+  },
+  {
+    "part_no": "FAST-CONN-SCAPC",
+    "name": "SC/APC fast connector",
+    "name_ta": "ஃபாஸ்ட் கனெக்டர்",
+    "qty": 15,
+    "location": "VAN-07",
+    "compatible_service_types": [
+      "ftth"
+    ],
+    "lead_time_days": 0
+  },
+  {
+    "part_no": "SPLICE-SLEEVE",
+    "name": "Fusion splice sleeve",
+    "name_ta": "ஸ்ப்ளைஸ் ஸ்லீவ்",
+    "qty": 30,
+    "location": "VAN-07",
+    "compatible_service_types": [
+      "ftth"
+    ],
+    "lead_time_days": 0
+  },
+  {
+    "part_no": "SPLITTER-1X8",
+    "name": "1x8 PLC splitter",
+    "name_ta": "1x8 ஸ்ப்ளிட்டர்",
+    "qty": 2,
+    "location": "VAN-07",
+    "compatible_service_types": [
+      "ftth"
+    ],
+    "lead_time_days": 0
+  },
+  {
+    "part_no": "PSU-12V",
+    "name": "Power adapter 12 V",
+    "name_ta": "பவர் அடாப்டர் 12 V",
+    "qty": 3,
+    "location": "VAN-07",
+    "compatible_service_types": [
+      "ftth"
+    ],
+    "lead_time_days": 0
+  },
+  {
+    "part_no": "STB-HD",
+    "name": "HD set-top box",
+    "name_ta": "HD செட்-டாப் பாக்ஸ்",
+    "qty": 0,
+    "location": "VAN-11",
+    "compatible_service_types": [
+      "dth"
+    ],
+    "lead_time_days": 1
+  },
+  {
+    "part_no": "STB-4K",
+    "name": "4K set-top box",
+    "name_ta": "4K செட்-டாப் பாக்ஸ்",
+    "qty": 1,
+    "location": "VAN-11",
+    "compatible_service_types": [
+      "dth"
+    ],
+    "lead_time_days": 0
+  },
+  {
+    "part_no": "LNB-UNIV",
+    "name": "Universal LNB",
+    "name_ta": "யுனிவர்சல் LNB",
+    "qty": 4,
+    "location": "VAN-11",
+    "compatible_service_types": [
+      "dth"
+    ],
+    "lead_time_days": 0
+  },
+  {
+    "part_no": "DISH-60",
+    "name": "60 cm dish",
+    "name_ta": "60 செ.மீ டிஷ்",
+    "qty": 2,
+    "location": "VAN-11",
+    "compatible_service_types": [
+      "dth"
+    ],
+    "lead_time_days": 0
+  },
+  {
+    "part_no": "RG6-CABLE",
+    "name": "RG6 coaxial cable (per m)",
+    "name_ta": "RG6 கேபிள்",
+    "qty": 60,
+    "location": "VAN-11",
+    "compatible_service_types": [
+      "dth"
+    ],
+    "lead_time_days": 0
+  },
+  {
+    "part_no": "F-CONNECTOR",
+    "name": "F-connector",
+    "name_ta": "F-கனெக்டர்",
+    "qty": 20,
+    "location": "VAN-11",
+    "compatible_service_types": [
+      "dth"
+    ],
+    "lead_time_days": 0
+  },
+  {
+    "part_no": "STB-REMOTE",
+    "name": "STB remote",
+    "name_ta": "STB ரிமோட்",
+    "qty": 5,
+    "location": "VAN-11",
+    "compatible_service_types": [
+      "dth"
+    ],
+    "lead_time_days": 0
+  },
+  {
+    "part_no": "ONT-GPON",
+    "name": "GPON dual-band ONT",
+    "name_ta": "ஜிபான் ONT",
+    "qty": 1,
+    "location": "VAN-15",
+    "compatible_service_types": [
+      "ftth"
+    ],
+    "lead_time_days": 0
+  },
+  {
+    "part_no": "MESH-NODE",
+    "name": "Dual-band mesh node",
+    "name_ta": "மெஷ் நோட்",
+    "qty": 0,
+    "location": "VAN-15",
+    "compatible_service_types": [
+      "ftth"
+    ],
+    "lead_time_days": 1
+  },
+  {
+    "part_no": "PATCH-SCAPC-3M",
+    "name": "SC/APC patch cord 3 m",
+    "name_ta": "பேட்ச் கார்டு 3 மீ",
+    "qty": 4,
+    "location": "VAN-15",
+    "compatible_service_types": [
+      "ftth"
+    ],
+    "lead_time_days": 0
+  },
+  {
+    "part_no": "SPLICE-SLEEVE",
+    "name": "Fusion splice sleeve",
+    "name_ta": "ஸ்ப்ளைஸ் ஸ்லீவ்",
+    "qty": 24,
+    "location": "VAN-15",
+    "compatible_service_types": [
+      "ftth"
+    ],
+    "lead_time_days": 0
+  },
+  {
+    "part_no": "FAST-CONN-SCAPC",
+    "name": "SC/APC fast connector",
+    "name_ta": "ஃபாஸ்ட் கனெக்டர்",
+    "qty": 10,
+    "location": "VAN-15",
+    "compatible_service_types": [
+      "ftth"
+    ],
+    "lead_time_days": 0
+  },
+  {
+    "part_no": "STB-HD",
+    "name": "HD set-top box",
+    "name_ta": "HD செட்-டாப் பாக்ஸ்",
+    "qty": 1,
+    "location": "VAN-15",
+    "compatible_service_types": [
+      "dth"
+    ],
+    "lead_time_days": 0
+  },
+  {
+    "part_no": "LNB-UNIV",
+    "name": "Universal LNB",
+    "name_ta": "யுனிவர்சல் LNB",
+    "qty": 2,
+    "location": "VAN-15",
+    "compatible_service_types": [
+      "dth"
+    ],
+    "lead_time_days": 0
+  },
+  {
+    "part_no": "F-CONNECTOR",
+    "name": "F-connector",
+    "name_ta": "F-கனெக்டர்",
+    "qty": 12,
+    "location": "VAN-15",
+    "compatible_service_types": [
+      "dth"
+    ],
+    "lead_time_days": 0
+  },
+  {
+    "part_no": "ONT-GPON",
+    "name": "GPON dual-band ONT",
+    "name_ta": "ஜிபான் ONT",
+    "qty": 20,
+    "location": "STORE-CHS",
+    "compatible_service_types": [
+      "ftth"
+    ],
+    "lead_time_days": 1
+  },
+  {
+    "part_no": "MESH-NODE",
+    "name": "Dual-band mesh node",
+    "name_ta": "மெஷ் நோட்",
+    "qty": 10,
+    "location": "STORE-CHS",
+    "compatible_service_types": [
+      "ftth"
+    ],
+    "lead_time_days": 1
+  },
+  {
+    "part_no": "PATCH-SCAPC-3M",
+    "name": "SC/APC patch cord 3 m",
+    "name_ta": "பேட்ச் கார்டு 3 மீ",
+    "qty": 50,
+    "location": "STORE-CHS",
+    "compatible_service_types": [
+      "ftth"
+    ],
+    "lead_time_days": 1
+  },
+  {
+    "part_no": "PATCH-SCAPC-10M",
+    "name": "SC/APC patch cord 10 m",
+    "name_ta": "பேட்ச் கார்டு 10 மீ",
+    "qty": 30,
+    "location": "STORE-CHS",
+    "compatible_service_types": [
+      "ftth"
+    ],
+    "lead_time_days": 1
+  },
+  {
+    "part_no": "DROP-FIBRE-50M",
+    "name": "Drop fibre 50 m",
+    "name_ta": "டிராப் ஃபைபர் 50 மீ",
+    "qty": 12,
+    "location": "STORE-CHS",
+    "compatible_service_types": [
+      "ftth"
+    ],
+    "lead_time_days": 1
+  },
+  {
+    "part_no": "FAST-CONN-SCAPC",
+    "name": "SC/APC fast connector",
+    "name_ta": "ஃபாஸ்ட் கனெக்டர்",
+    "qty": 100,
+    "location": "STORE-CHS",
+    "compatible_service_types": [
+      "ftth"
+    ],
+    "lead_time_days": 1
+  },
+  {
+    "part_no": "SPLICE-SLEEVE",
+    "name": "Fusion splice sleeve",
+    "name_ta": "ஸ்ப்ளைஸ் ஸ்லீவ்",
+    "qty": 200,
+    "location": "STORE-CHS",
+    "compatible_service_types": [
+      "ftth"
+    ],
+    "lead_time_days": 1
+  },
+  {
+    "part_no": "SPLITTER-1X8",
+    "name": "1x8 PLC splitter",
+    "name_ta": "1x8 ஸ்ப்ளிட்டர்",
+    "qty": 8,
+    "location": "STORE-CHS",
+    "compatible_service_types": [
+      "ftth"
+    ],
+    "lead_time_days": 1
+  },
+  {
+    "part_no": "PSU-12V",
+    "name": "Power adapter 12 V",
+    "name_ta": "பவர் அடாப்டர் 12 V",
+    "qty": 15,
+    "location": "STORE-CHS",
+    "compatible_service_types": [
+      "ftth"
+    ],
+    "lead_time_days": 1
+  },
+  {
+    "part_no": "STB-HD",
+    "name": "HD set-top box",
+    "name_ta": "HD செட்-டாப் பாக்ஸ்",
+    "qty": 6,
+    "location": "STORE-CHS",
+    "compatible_service_types": [
+      "dth"
+    ],
+    "lead_time_days": 1
+  },
+  {
+    "part_no": "STB-4K",
+    "name": "4K set-top box",
+    "name_ta": "4K செட்-டாப் பாக்ஸ்",
+    "qty": 0,
+    "location": "STORE-CHS",
+    "compatible_service_types": [
+      "dth"
+    ],
+    "lead_time_days": 5
+  },
+  {
+    "part_no": "LNB-UNIV",
+    "name": "Universal LNB",
+    "name_ta": "யுனிவர்சல் LNB",
+    "qty": 10,
+    "location": "STORE-CHS",
+    "compatible_service_types": [
+      "dth"
+    ],
+    "lead_time_days": 1
+  },
+  {
+    "part_no": "DISH-60",
+    "name": "60 cm dish",
+    "name_ta": "60 செ.மீ டிஷ்",
+    "qty": 6,
+    "location": "STORE-CHS",
+    "compatible_service_types": [
+      "dth"
+    ],
+    "lead_time_days": 1
+  },
+  {
+    "part_no": "RG6-CABLE",
+    "name": "RG6 coaxial cable (per m)",
+    "name_ta": "RG6 கேபிள்",
+    "qty": 500,
+    "location": "STORE-CHS",
+    "compatible_service_types": [
+      "dth"
+    ],
+    "lead_time_days": 1
+  },
+  {
+    "part_no": "F-CONNECTOR",
+    "name": "F-connector",
+    "name_ta": "F-கனெக்டர்",
+    "qty": 150,
+    "location": "STORE-CHS",
+    "compatible_service_types": [
+      "dth"
+    ],
+    "lead_time_days": 1
+  },
+  {
+    "part_no": "STB-REMOTE",
+    "name": "STB remote",
+    "name_ta": "STB ரிமோட்",
+    "qty": 20,
+    "location": "STORE-CHS",
+    "compatible_service_types": [
+      "dth"
+    ],
+    "lead_time_days": 1
+  }
+]

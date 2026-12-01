@@ -1,0 +1,597 @@
+[
+  {
+    "service_id": "SVC-88101",
+    "service_type": "ftth",
+    "plan": "Fibre 100",
+    "zone": "CHS",
+    "area": "Adyar",
+    "cabinet_id": "CAB-C11",
+    "status": "active",
+    "devices": [
+      {
+        "device_id": "ONT-88101",
+        "kind": "ont",
+        "model": "GPON dual-band ONT"
+      },
+      {
+        "device_id": "MESH-88101",
+        "kind": "mesh",
+        "model": "Dual-band mesh node"
+      }
+    ]
+  },
+  {
+    "service_id": "SVC-88102",
+    "service_type": "ftth",
+    "plan": "Fibre 300",
+    "zone": "CHS",
+    "area": "Adyar",
+    "cabinet_id": "CAB-C12",
+    "status": "active",
+    "devices": [
+      {
+        "device_id": "ONT-88102",
+        "kind": "ont",
+        "model": "GPON dual-band ONT"
+      }
+    ]
+  },
+  {
+    "service_id": "SVC-88103",
+    "service_type": "ftth",
+    "plan": "Fibre 500",
+    "zone": "CHS",
+    "area": "Velachery",
+    "cabinet_id": "CAB-C13",
+    "status": "active",
+    "devices": [
+      {
+        "device_id": "ONT-88103",
+        "kind": "ont",
+        "model": "GPON dual-band ONT"
+      }
+    ]
+  },
+  {
+    "service_id": "SVC-88104",
+    "service_type": "ftth",
+    "plan": "Fibre 100",
+    "zone": "CHS",
+    "area": "Velachery",
+    "cabinet_id": "CAB-C14",
+    "status": "active",
+    "devices": [
+      {
+        "device_id": "ONT-88104",
+        "kind": "ont",
+        "model": "GPON dual-band ONT"
+      }
+    ]
+  },
+  {
+    "service_id": "SVC-88105",
+    "service_type": "ftth",
+    "plan": "Fibre 300",
+    "zone": "CHS",
+    "area": "Velachery",
+    "cabinet_id": "CAB-C14",
+    "status": "active",
+    "devices": [
+      {
+        "device_id": "ONT-88105",
+        "kind": "ont",
+        "model": "GPON dual-band ONT"
+      },
+      {
+        "device_id": "MESH-88105",
+        "kind": "mesh",
+        "model": "Dual-band mesh node"
+      }
+    ]
+  },
+  {
+    "service_id": "SVC-88106",
+    "service_type": "ftth",
+    "plan": "Fibre 500",
+    "zone": "CHS",
+    "area": "Velachery",
+    "cabinet_id": "CAB-C14",
+    "status": "active",
+    "devices": [
+      {
+        "device_id": "ONT-88106",
+        "kind": "ont",
+        "model": "GPON dual-band ONT"
+      }
+    ]
+  },
+  {
+    "service_id": "SVC-88107",
+    "service_type": "ftth",
+    "plan": "Fibre 100",
+    "zone": "CHS",
+    "area": "Velachery",
+    "cabinet_id": "CAB-C14",
+    "status": "active",
+    "devices": [
+      {
+        "device_id": "ONT-88107",
+        "kind": "ont",
+        "model": "GPON dual-band ONT"
+      }
+    ]
+  },
+  {
+    "service_id": "SVC-88108",
+    "service_type": "ftth",
+    "plan": "Fibre 300",
+    "zone": "CHS",
+    "area": "Velachery",
+    "cabinet_id": "CAB-C14",
+    "status": "active",
+    "devices": [
+      {
+        "device_id": "ONT-88108",
+        "kind": "ont",
+        "model": "GPON dual-band ONT"
+      }
+    ]
+  },
+  {
+    "service_id": "SVC-88109",
+    "service_type": "ftth",
+    "plan": "Fibre 500",
+    "zone": "CHS",
+    "area": "Velachery",
+    "cabinet_id": "CAB-C14",
+    "status": "active",
+    "devices": [
+      {
+        "device_id": "ONT-88109",
+        "kind": "ont",
+        "model": "GPON dual-band ONT"
+      },
+      {
+        "device_id": "MESH-88109",
+        "kind": "mesh",
+        "model": "Dual-band mesh node"
+      }
+    ]
+  },
+  {
+    "service_id": "SVC-88110",
+    "service_type": "ftth",
+    "plan": "Fibre 100",
+    "zone": "CHS",
+    "area": "Velachery",
+    "cabinet_id": "CAB-C14",
+    "status": "active",
+    "devices": [
+      {
+        "device_id": "ONT-88110",
+        "kind": "ont",
+        "model": "GPON dual-band ONT"
+      }
+    ]
+  },
+  {
+    "service_id": "SVC-88111",
+    "service_type": "ftth",
+    "plan": "Fibre 300",
+    "zone": "CHS",
+    "area": "Velachery",
+    "cabinet_id": "CAB-C14",
+    "status": "active",
+    "devices": [
+      {
+        "device_id": "ONT-88111",
+        "kind": "ont",
+        "model": "GPON dual-band ONT"
+      }
+    ]
+  },
+  {
+    "service_id": "SVC-88112",
+    "service_type": "ftth",
+    "plan": "Fibre 500",
+    "zone": "CHS",
+    "area": "Adyar",
+    "cabinet_id": "CAB-C11",
+    "status": "active",
+    "devices": [
+      {
+        "device_id": "ONT-88112",
+        "kind": "ont",
+        "model": "GPON dual-band ONT"
+      }
+    ]
+  },
+  {
+    "service_id": "SVC-88113",
+    "service_type": "ftth",
+    "plan": "Fibre 100",
+    "zone": "CHS",
+    "area": "Velachery",
+    "cabinet_id": "CAB-C14",
+    "status": "active",
+    "devices": [
+      {
+        "device_id": "ONT-88113",
+        "kind": "ont",
+        "model": "GPON dual-band ONT"
+      },
+      {
+        "device_id": "MESH-88113",
+        "kind": "mesh",
+        "model": "Dual-band mesh node"
+      }
+    ]
+  },
+  {
+    "service_id": "SVC-88114",
+    "service_type": "ftth",
+    "plan": "Fibre 300",
+    "zone": "CHS",
+    "area": "Guindy",
+    "cabinet_id": "CAB-C16",
+    "status": "active",
+    "devices": [
+      {
+        "device_id": "ONT-88114",
+        "kind": "ont",
+        "model": "GPON dual-band ONT"
+      }
+    ]
+  },
+  {
+    "service_id": "SVC-88115",
+    "service_type": "ftth",
+    "plan": "Fibre 500",
+    "zone": "CHS",
+    "area": "Velachery",
+    "cabinet_id": "CAB-C13",
+    "status": "active",
+    "devices": [
+      {
+        "device_id": "ONT-88115",
+        "kind": "ont",
+        "model": "GPON dual-band ONT"
+      }
+    ]
+  },
+  {
+    "service_id": "SVC-88116",
+    "service_type": "ftth",
+    "plan": "Fibre 100",
+    "zone": "CHS",
+    "area": "Guindy",
+    "cabinet_id": "CAB-C16",
+    "status": "active",
+    "devices": [
+      {
+        "device_id": "ONT-88116",
+        "kind": "ont",
+        "model": "GPON dual-band ONT"
+      }
+    ]
+  },
+  {
+    "service_id": "SVC-88117",
+    "service_type": "ftth",
+    "plan": "Fibre 300",
+    "zone": "CHS",
+    "area": "Guindy",
+    "cabinet_id": "CAB-C16",
+    "status": "active",
+    "devices": [
+      {
+        "device_id": "ONT-88117",
+        "kind": "ont",
+        "model": "GPON dual-band ONT"
+      },
+      {
+        "device_id": "MESH-88117",
+        "kind": "mesh",
+        "model": "Dual-band mesh node"
+      }
+    ]
+  },
+  {
+    "service_id": "SVC-88118",
+    "service_type": "ftth",
+    "plan": "Fibre 500",
+    "zone": "CHS",
+    "area": "Adyar",
+    "cabinet_id": "CAB-C12",
+    "status": "active",
+    "devices": [
+      {
+        "device_id": "ONT-88118",
+        "kind": "ont",
+        "model": "GPON dual-band ONT"
+      },
+      {
+        "device_id": "MESH-88118",
+        "kind": "mesh",
+        "model": "Dual-band mesh node"
+      }
+    ]
+  },
+  {
+    "service_id": "SVC-88119",
+    "service_type": "ftth",
+    "plan": "Fibre 100",
+    "zone": "CHS",
+    "area": "Guindy",
+    "cabinet_id": "CAB-C16",
+    "status": "active",
+    "devices": [
+      {
+        "device_id": "ONT-88119",
+        "kind": "ont",
+        "model": "GPON dual-band ONT"
+      }
+    ]
+  },
+  {
+    "service_id": "SVC-88120",
+    "service_type": "ftth",
+    "plan": "Fibre 300",
+    "zone": "CHS",
+    "area": "Guindy",
+    "cabinet_id": "CAB-C16",
+    "status": "active",
+    "devices": [
+      {
+        "device_id": "ONT-88120",
+        "kind": "ont",
+        "model": "GPON dual-band ONT"
+      }
+    ]
+  },
+  {
+    "service_id": "SVC-88121",
+    "service_type": "ftth",
+    "plan": "Fibre 500",
+    "zone": "CHS",
+    "area": "Guindy",
+    "cabinet_id": "CAB-C15",
+    "status": "active",
+    "devices": [
+      {
+        "device_id": "ONT-88121",
+        "kind": "ont",
+        "model": "GPON dual-band ONT"
+      },
+      {
+        "device_id": "MESH-88121",
+        "kind": "mesh",
+        "model": "Dual-band mesh node"
+      }
+    ]
+  },
+  {
+    "service_id": "SVC-88122",
+    "service_type": "ftth",
+    "plan": "Fibre 100",
+    "zone": "CHS",
+    "area": "Guindy",
+    "cabinet_id": "CAB-C16",
+    "status": "active",
+    "devices": [
+      {
+        "device_id": "ONT-88122",
+        "kind": "ont",
+        "model": "GPON dual-band ONT"
+      }
+    ]
+  },
+  {
+    "service_id": "SVC-88123",
+    "service_type": "dth",
+    "plan": "DTH HD Basic",
+    "zone": "CHS",
+    "area": "Adyar",
+    "cabinet_id": null,
+    "status": "active",
+    "devices": [
+      {
+        "device_id": "STB-88123",
+        "kind": "stb",
+        "model": "HD set-top box"
+      },
+      {
+        "device_id": "LNB-88123",
+        "kind": "lnb",
+        "model": "Universal LNB"
+      },
+      {
+        "device_id": "DISH-88123",
+        "kind": "dish",
+        "model": "60 cm dish"
+      }
+    ]
+  },
+  {
+    "service_id": "SVC-88124",
+    "service_type": "dth",
+    "plan": "DTH HD Plus",
+    "zone": "CHS",
+    "area": "Guindy",
+    "cabinet_id": null,
+    "status": "active",
+    "devices": [
+      {
+        "device_id": "STB-88124",
+        "kind": "stb",
+        "model": "HD set-top box"
+      },
+      {
+        "device_id": "LNB-88124",
+        "kind": "lnb",
+        "model": "Universal LNB"
+      },
+      {
+        "device_id": "DISH-88124",
+        "kind": "dish",
+        "model": "60 cm dish"
+      }
+    ]
+  },
+  {
+    "service_id": "SVC-88125",
+    "service_type": "dth",
+    "plan": "DTH HD Basic",
+    "zone": "CHS",
+    "area": "Velachery",
+    "cabinet_id": null,
+    "status": "active",
+    "devices": [
+      {
+        "device_id": "STB-88125",
+        "kind": "stb",
+        "model": "HD set-top box"
+      },
+      {
+        "device_id": "LNB-88125",
+        "kind": "lnb",
+        "model": "Universal LNB"
+      },
+      {
+        "device_id": "DISH-88125",
+        "kind": "dish",
+        "model": "60 cm dish"
+      }
+    ]
+  },
+  {
+    "service_id": "SVC-88126",
+    "service_type": "dth",
+    "plan": "DTH HD Plus",
+    "zone": "CHS",
+    "area": "Adyar",
+    "cabinet_id": null,
+    "status": "active",
+    "devices": [
+      {
+        "device_id": "STB-88126",
+        "kind": "stb",
+        "model": "HD set-top box"
+      },
+      {
+        "device_id": "LNB-88126",
+        "kind": "lnb",
+        "model": "Universal LNB"
+      },
+      {
+        "device_id": "DISH-88126",
+        "kind": "dish",
+        "model": "60 cm dish"
+      }
+    ]
+  },
+  {
+    "service_id": "SVC-88127",
+    "service_type": "dth",
+    "plan": "DTH HD Basic",
+    "zone": "CHS",
+    "area": "Velachery",
+    "cabinet_id": null,
+    "status": "active",
+    "devices": [
+      {
+        "device_id": "STB-88127",
+        "kind": "stb",
+        "model": "HD set-top box"
+      },
+      {
+        "device_id": "LNB-88127",
+        "kind": "lnb",
+        "model": "Universal LNB"
+      },
+      {
+        "device_id": "DISH-88127",
+        "kind": "dish",
+        "model": "60 cm dish"
+      }
+    ]
+  },
+  {
+    "service_id": "SVC-88128",
+    "service_type": "dth",
+    "plan": "DTH HD Plus",
+    "zone": "CHS",
+    "area": "Guindy",
+    "cabinet_id": null,
+    "status": "active",
+    "devices": [
+      {
+        "device_id": "STB-88128",
+        "kind": "stb",
+        "model": "HD set-top box"
+      },
+      {
+        "device_id": "LNB-88128",
+        "kind": "lnb",
+        "model": "Universal LNB"
+      },
+      {
+        "device_id": "DISH-88128",
+        "kind": "dish",
+        "model": "60 cm dish"
+      }
+    ]
+  },
+  {
+    "service_id": "SVC-88129",
+    "service_type": "dth",
+    "plan": "DTH HD Basic",
+    "zone": "CHS",
+    "area": "Adyar",
+    "cabinet_id": null,
+    "status": "active",
+    "devices": [
+      {
+        "device_id": "STB-88129",
+        "kind": "stb",
+        "model": "HD set-top box"
+      },
+      {
+        "device_id": "LNB-88129",
+        "kind": "lnb",
+        "model": "Universal LNB"
+      },
+      {
+        "device_id": "DISH-88129",
+        "kind": "dish",
+        "model": "60 cm dish"
+      }
+    ]
+  },
+  {
+    "service_id": "SVC-88130",
+    "service_type": "dth",
+    "plan": "DTH HD Plus",
+    "zone": "CHS",
+    "area": "Velachery",
+    "cabinet_id": null,
+    "status": "active",
+    "devices": [
+      {
+        "device_id": "STB-88130",
+        "kind": "stb",
+        "model": "HD set-top box"
+      },
+      {
+        "device_id": "LNB-88130",
+        "kind": "lnb",
+        "model": "Universal LNB"
+      },
+      {
+        "device_id": "DISH-88130",
+        "kind": "dish",
+        "model": "60 cm dish"
+      }
+    ]
+  }
+]

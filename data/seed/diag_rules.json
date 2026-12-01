@@ -1,0 +1,6 @@
+{
+  "optical_low_dbm": -27,
+  "optical_los_dbm": -30,
+  "wifi_congested_neighbours": 10,
+  "dth_weak_signal_pct": 40
+}

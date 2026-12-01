@@ -1,0 +1,389 @@
+[
+  {
+    "service_id": "SVC-88101",
+    "ont_status": "online",
+    "optical_rx_dbm": -17.5,
+    "wifi": {
+      "band": "2.4",
+      "channel": 1,
+      "neighbours_on_channel": 2,
+      "clients": 3,
+      "mesh_backhaul": "ok"
+    },
+    "dth": null
+  },
+  {
+    "service_id": "SVC-88102",
+    "ont_status": "online",
+    "optical_rx_dbm": -18.4,
+    "wifi": {
+      "band": "5",
+      "channel": 40,
+      "neighbours_on_channel": 3,
+      "clients": 4,
+      "mesh_backhaul": null
+    },
+    "dth": null
+  },
+  {
+    "service_id": "SVC-88103",
+    "ont_status": "online",
+    "optical_rx_dbm": -28.5,
+    "wifi": {
+      "band": "5",
+      "channel": 44,
+      "neighbours_on_channel": 4,
+      "clients": 5,
+      "mesh_backhaul": null
+    },
+    "dth": null
+  },
+  {
+    "service_id": "SVC-88104",
+    "ont_status": "los",
+    "optical_rx_dbm": -31.2,
+    "wifi": {
+      "band": "2.4",
+      "channel": 1,
+      "neighbours_on_channel": 5,
+      "clients": 6,
+      "mesh_backhaul": null
+    },
+    "dth": null
+  },
+  {
+    "service_id": "SVC-88105",
+    "ont_status": "los",
+    "optical_rx_dbm": -31.2,
+    "wifi": {
+      "band": "5",
+      "channel": 36,
+      "neighbours_on_channel": 6,
+      "clients": 7,
+      "mesh_backhaul": "ok"
+    },
+    "dth": null
+  },
+  {
+    "service_id": "SVC-88106",
+    "ont_status": "los",
+    "optical_rx_dbm": -31.2,
+    "wifi": {
+      "band": "5",
+      "channel": 40,
+      "neighbours_on_channel": 2,
+      "clients": 8,
+      "mesh_backhaul": null
+    },
+    "dth": null
+  },
+  {
+    "service_id": "SVC-88107",
+    "ont_status": "los",
+    "optical_rx_dbm": -31.2,
+    "wifi": {
+      "band": "2.4",
+      "channel": 1,
+      "neighbours_on_channel": 3,
+      "clients": 3,
+      "mesh_backhaul": null
+    },
+    "dth": null
+  },
+  {
+    "service_id": "SVC-88108",
+    "ont_status": "los",
+    "optical_rx_dbm": -31.2,
+    "wifi": {
+      "band": "5",
+      "channel": 48,
+      "neighbours_on_channel": 4,
+      "clients": 4,
+      "mesh_backhaul": null
+    },
+    "dth": null
+  },
+  {
+    "service_id": "SVC-88109",
+    "ont_status": "los",
+    "optical_rx_dbm": -31.2,
+    "wifi": {
+      "band": "5",
+      "channel": 36,
+      "neighbours_on_channel": 5,
+      "clients": 5,
+      "mesh_backhaul": "ok"
+    },
+    "dth": null
+  },
+  {
+    "service_id": "SVC-88110",
+    "ont_status": "los",
+    "optical_rx_dbm": -31.2,
+    "wifi": {
+      "band": "2.4",
+      "channel": 1,
+      "neighbours_on_channel": 6,
+      "clients": 6,
+      "mesh_backhaul": null
+    },
+    "dth": null
+  },
+  {
+    "service_id": "SVC-88111",
+    "ont_status": "los",
+    "optical_rx_dbm": -31.2,
+    "wifi": {
+      "band": "5",
+      "channel": 44,
+      "neighbours_on_channel": 2,
+      "clients": 7,
+      "mesh_backhaul": null
+    },
+    "dth": null
+  },
+  {
+    "service_id": "SVC-88112",
+    "ont_status": "online",
+    "optical_rx_dbm": -22.0,
+    "wifi": {
+      "band": "2.4",
+      "channel": 6,
+      "neighbours_on_channel": 14,
+      "clients": 8,
+      "mesh_backhaul": null
+    },
+    "dth": null
+  },
+  {
+    "service_id": "SVC-88113",
+    "ont_status": "los",
+    "optical_rx_dbm": -31.2,
+    "wifi": {
+      "band": "2.4",
+      "channel": 1,
+      "neighbours_on_channel": 4,
+      "clients": 3,
+      "mesh_backhaul": "ok"
+    },
+    "dth": null
+  },
+  {
+    "service_id": "SVC-88114",
+    "ont_status": "los",
+    "optical_rx_dbm": -40.0,
+    "wifi": {
+      "band": "5",
+      "channel": 40,
+      "neighbours_on_channel": 5,
+      "clients": 4,
+      "mesh_backhaul": null
+    },
+    "dth": null
+  },
+  {
+    "service_id": "SVC-88115",
+    "ont_status": "online",
+    "optical_rx_dbm": -19.3,
+    "wifi": {
+      "band": "5",
+      "channel": 44,
+      "neighbours_on_channel": 6,
+      "clients": 5,
+      "mesh_backhaul": null
+    },
+    "dth": null
+  },
+  {
+    "service_id": "SVC-88116",
+    "ont_status": "los",
+    "optical_rx_dbm": -40.0,
+    "wifi": {
+      "band": "2.4",
+      "channel": 1,
+      "neighbours_on_channel": 2,
+      "clients": 6,
+      "mesh_backhaul": null
+    },
+    "dth": null
+  },
+  {
+    "service_id": "SVC-88117",
+    "ont_status": "los",
+    "optical_rx_dbm": -40.0,
+    "wifi": {
+      "band": "5",
+      "channel": 36,
+      "neighbours_on_channel": 3,
+      "clients": 7,
+      "mesh_backhaul": "ok"
+    },
+    "dth": null
+  },
+  {
+    "service_id": "SVC-88118",
+    "ont_status": "online",
+    "optical_rx_dbm": -22.0,
+    "wifi": {
+      "band": "5",
+      "channel": 40,
+      "neighbours_on_channel": 4,
+      "clients": 8,
+      "mesh_backhaul": "weak"
+    },
+    "dth": null
+  },
+  {
+    "service_id": "SVC-88119",
+    "ont_status": "los",
+    "optical_rx_dbm": -40.0,
+    "wifi": {
+      "band": "2.4",
+      "channel": 1,
+      "neighbours_on_channel": 5,
+      "clients": 3,
+      "mesh_backhaul": null
+    },
+    "dth": null
+  },
+  {
+    "service_id": "SVC-88120",
+    "ont_status": "los",
+    "optical_rx_dbm": -40.0,
+    "wifi": {
+      "band": "5",
+      "channel": 48,
+      "neighbours_on_channel": 6,
+      "clients": 4,
+      "mesh_backhaul": null
+    },
+    "dth": null
+  },
+  {
+    "service_id": "SVC-88121",
+    "ont_status": "offline",
+    "optical_rx_dbm": -20.1,
+    "wifi": {
+      "band": "5",
+      "channel": 36,
+      "neighbours_on_channel": 2,
+      "clients": 5,
+      "mesh_backhaul": "ok"
+    },
+    "dth": null,
+    "after": {
+      "reboot_ont": {
+        "ont_status": "online"
+      }
+    }
+  },
+  {
+    "service_id": "SVC-88122",
+    "ont_status": "los",
+    "optical_rx_dbm": -40.0,
+    "wifi": {
+      "band": "2.4",
+      "channel": 1,
+      "neighbours_on_channel": 3,
+      "clients": 6,
+      "mesh_backhaul": null
+    },
+    "dth": null
+  },
+  {
+    "service_id": "SVC-88123",
+    "ont_status": null,
+    "optical_rx_dbm": null,
+    "wifi": null,
+    "dth": {
+      "signal_quality_pct": 68,
+      "entitlement_ok": true,
+      "stb_error": null
+    }
+  },
+  {
+    "service_id": "SVC-88124",
+    "ont_status": null,
+    "optical_rx_dbm": null,
+    "wifi": null,
+    "dth": {
+      "signal_quality_pct": 0,
+      "entitlement_ok": true,
+      "stb_error": "E-48"
+    }
+  },
+  {
+    "service_id": "SVC-88125",
+    "ont_status": null,
+    "optical_rx_dbm": null,
+    "wifi": null,
+    "dth": {
+      "signal_quality_pct": 76,
+      "entitlement_ok": true,
+      "stb_error": null
+    }
+  },
+  {
+    "service_id": "SVC-88126",
+    "ont_status": null,
+    "optical_rx_dbm": null,
+    "wifi": null,
+    "dth": {
+      "signal_quality_pct": 80,
+      "entitlement_ok": false,
+      "stb_error": "E-16"
+    },
+    "after": {
+      "resync_dth_entitlement": {
+        "dth": {
+          "stb_error": "E-16",
+          "entitlement_ok": true
+        }
+      }
+    }
+  },
+  {
+    "service_id": "SVC-88127",
+    "ont_status": null,
+    "optical_rx_dbm": null,
+    "wifi": null,
+    "dth": {
+      "signal_quality_pct": 25,
+      "entitlement_ok": true,
+      "stb_error": null
+    }
+  },
+  {
+    "service_id": "SVC-88128",
+    "ont_status": null,
+    "optical_rx_dbm": null,
+    "wifi": null,
+    "dth": {
+      "signal_quality_pct": 68,
+      "entitlement_ok": true,
+      "stb_error": null
+    }
+  },
+  {
+    "service_id": "SVC-88129",
+    "ont_status": null,
+    "optical_rx_dbm": null,
+    "wifi": null,
+    "dth": {
+      "signal_quality_pct": 72,
+      "entitlement_ok": true,
+      "stb_error": null
+    }
+  },
+  {
+    "service_id": "SVC-88130",
+    "ont_status": null,
+    "optical_rx_dbm": null,
+    "wifi": null,
+    "dth": {
+      "signal_quality_pct": 76,
+      "entitlement_ok": true,
+      "stb_error": null
+    }
+  }
+]

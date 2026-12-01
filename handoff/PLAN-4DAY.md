@@ -28,7 +28,7 @@
 | [x] | **GATE (by 14:00):** model, region, VAD in `docs/spike-report.md` | You | PASS: gemini-3.8-live, us-central1, VAD 500 ms (decision 28); human to confirm by listening |
 | [x] | Create Firestore `(default)` DB in the gate's region | You + CC | Created 1 Dec in us-central1 (Native, free tier) |
 | [x] | Write 10 scenarios in `data/spec/scenarios.yaml` (format: `scenarios.example.yaml`) | **You** | CC drafted (`Kural-Field-Scenarios-Draft.docx`), human accepted 30 Nov with defaults; 10-min human pass on sample questions + S01/S02/S05 still open |
-| [ ] | T04a deterministic seed (services, line state, van stock, diag rules) | CC | |
+| [x] | T04a deterministic seed (services, line state, van stock, diag rules) | CC | 30 services, 40 stock rows; scenario states pinned; contract 2.1 (decision 29) |
 | [ ] | T08 ops-mock service + `scripts/seed.py` | CC | |
 | [ ] | T09 adapters (mock) + contract suite | CC | |
 
