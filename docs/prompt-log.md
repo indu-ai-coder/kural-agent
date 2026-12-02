@@ -455,3 +455,32 @@ How prompts evolved: runtime prompts (`/prompts`) and Claude Code task prompts (
   - **S10 (typed, SVC-88115):** search returned unrelated chunks; the answer was "GEM port config details are not in the documents", **no invented value** ✓ (it did not offer a NOC SR).
   - Tool latency from the laptop: 1.9–2.3 s per ops-mock call, 2.3–5.0 s per search (cold).
 - Human review needed on: acceptance is partly met: the right tools run and both sources are retrieved, but the spoken reply uses only the SOP. Decide (1) whether to re-record the S01 clip with the service ID in it (as in the scenario's sample question), and (2) whether a live_system_v4 line should make Kural mention a known incident on the service's cabinet (from a retrieved chat or ticket) and search again once an ID arrives. T11 is not ticked until then.
+
+### 2026-12-02 21:21 IST · P-2 · live_system_v3 → v4 (combine sources, re-search with the ID, say the reading, offer an SR); T11 acceptance
+- Prompt given (excerpt): human chose "Write live_system_v4 (Recommended)": after the safety line, name a known incident on the service's cabinet from a retrieved chat or ticket; search again when a service ID arrives after an earlier search; offer an SR when the KB has no answer; measure on S01/S10 and the v3 replay set, then tick T11 if it passes. Also: "Use typed question for now" for the S01 acceptance (the recorded clip has no service ID).
+- What I (Claude Code) did: new `prompts/live_system_v4.md` (v3 kept). Default in `.env.example` and `Settings` is now `live_system_v4`. Measured through the local relay (gemini-3.8-live, ops-mock on the seeded real Firestore) and with the T02 replay set (Kore, no tools). Also hit Windows Smart App Control blocking `uvicorn.exe` after a venv re-sync; `uv run python -m uvicorn …` works and is now noted in CLAUDE.md §5.
+- Key decisions + why: decision 40, v4 adopted as the default prompt. It fixes the T11 gaps without regressing fillers, script or latency on the replay set.
+- Changed vs previous version (v3 → v4 diff):
+  - (1) New "Combine sources" rule: one short sentence with a local fact from a chat or ticket about the same cabinet, service or symptom, after the safety line (3 short sentences allowed then).
+  - (2) "If a service ID arrives after you already searched, call search_knowledge again with that service_id."
+  - (3) "After run_diagnostics, say the key reading and what it means."
+  - (4) "…and **always offer to raise an SR** to the right team (the NOC for network configuration questions)" when the documents have no answer.
+  - Everything else is unchanged.
+- Measured effect (real model, one run each unless stated):
+
+  | Case | v3 | v4 |
+  |---|---|---|
+  | S01 typed with SVC-88107 | get_service + search (SOP, TKT-5521, NOC chat retrieved); reply used the SOP only | run 1: search + get_service + run_diagnostics; **reply voices safety + "NOC chat-la CAB-C14 la splitter alarm… 9 customers LOS"** ✓. Run 2: same sources + open SRs; reply = SOP + offer of a fibre-team SR (chat not voiced). 1/2 voice the chat |
+  | S01 clip, then "SVC-88107" | get_service only; asked for a power-meter reading | **get_service + run_diagnostics; "பவர் லெவல் -31.2 dBm, இது LOS. … கேபினட் ஸ்ப்ளிட்டரை செக் பண்ணிப் பாருங்க"** ✓ (reading stated, cabinet splitter named) |
+  | S01 clip, then "SVC-88107. Remote-a check pannunga…" | get_service + run_diagnostics + open SRs; no reading stated | inconclusive: two searches, no spoken reply before the 200 s client timeout |
+  | S10 (GEM port config) | "not in the documents", no SR offer | **"Company documents-la GEM port config details illa. NOC team-kku SR raise pannattuma?"** ✓ |
+
+  Replay set (gemini-3.8-live, Kore, 10 clips × quiet/street, no tools; `spike/compare.py`):
+
+  | Prompt | TTFA p50 quiet / street | Ack sentences | Repeated in turn | Script match | Errors |
+  |---|---|---|---|---|---|
+  | v3 | 1379 / 1759 ms | 12 | 2 | 17/19 | 1 |
+  | v4 | 1126 / 1378 ms | 11 | 1 | 17/19 | 1 (10_en street: no reply in 30 s) |
+
+  No regression on fillers, script or latency (single runs; latency differences are within run-to-run variance). pytest 380 passed; ruff clean.
+- Human review needed on: (1) re-record the S01 hero clip with "SVC-88107" at the start, as in the scenario sample, then re-run `scripts/ws_cli.py`. (2) The "combine sources" behaviour is 1 of 2 on the typed S01, so voice evaluation (T22) should count how often the local incident is voiced. (3) Set `PROMPT_LIVE_SYSTEM=live_system_v4` in your local `.env` (it still says v3, and env values win over the default).

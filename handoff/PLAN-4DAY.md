@@ -44,7 +44,7 @@
 | [ ] | Write 20 gold queries (CC drafts, you correct) | You + CC | 30 min; drafts committed 2 Dec (c258bab), awaiting review |
 | [x] | T07 Recall@5 report (with and without `query_en`) | CC | On draft gold: adopted+en chunk 0.79 / doc 0.92 vs step 0 0.82 / 0.86; re-run after gold review |
 | [x] | T10 relay WebSocket + Live session | CC | Real gemini-3.8-live run OK; resumption on go_away + reconnect on 1006 (decision 38) |
-| [ ] | T11 tool dispatcher (5 read tools) | CC | |
+| [x] | T11 tool dispatcher (5 read tools) | CC | Acceptance on the typed S01 question + S10 with live_system_v4 (decision 40); re-check with a re-recorded S01 clip that includes the service ID |
 | [ ] | **Feedback:** ask 2–3 colleagues to record the 8 voice-eval lines; record one set at a real roadside | You | 30 min; used in T22 |
 
 ## Day 3 · Thu 3 Dec: actions, UI, cloud

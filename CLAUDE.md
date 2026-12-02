@@ -75,6 +75,7 @@ cp web/.env.example web/.env
 gcloud emulators firestore start --host-port=localhost:8085 &   # export FIRESTORE_EMULATOR_HOST=localhost:8085 for tests
 uv run uvicorn kural.ops_mock.main:app --port 8081
 uv run uvicorn kural.relay.main:app --reload --port 8080
+# If Windows Smart App Control blocks uvicorn.exe: uv run python -m uvicorn kural.relay.main:app --port 8080
 (cd web && npm run dev)
 
 # data

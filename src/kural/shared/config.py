@@ -65,7 +65,7 @@ class Settings(BaseSettings):
     retrieval_timeout_s: float = 4.0
     store_transcripts: bool = True
     log_level: LogLevel = "INFO"
-    prompt_live_system: str = "live_system_v3"
+    prompt_live_system: str = "live_system_v4"
 
     # ---- Cost estimate rates, USD per 1M tokens ----
     price_audio_in_per_m: float = 3.00
