@@ -250,3 +250,28 @@ How prompts evolved: runtime prompts (`/prompts`) and Claude Code task prompts (
 - Changed vs previous version: no runtime prompt changed.
 - Measured effect: contract suite 16/16 green against the mock on the emulator; 15 HTTP-behaviour tests; pytest 238 passed with the emulator (195 passed + 43 skipped without it, as on CI); ruff clean.
 - Human review needed on: nothing blocking. When the relay is deployed (T17), its service account needs `roles/run.invoker` on ops-mock for the ID-token calls.
+
+### 2026-12-02 08:09 IST · T04b · Corpus generation (43 docs) + corpus_generator_v2 → v3
+- Prompt given (excerpt): "Do T04b (corpus generation, ~40–50 docs) from handoff/tasks using data/spec/scenarios.yaml. Run pytest + ruff, prompt-log entry, commit and push to main, tick it in PLAN-4DAY.md."
+- What I (Claude Code) did: `kural.ingest.generate` now writes the knowledge corpus (default; `--seed` stays for T04a).
+  - `corpus_spec.py`: one spec per document, with facts merged across scenarios, plus 21 fixed distractor briefs. Service tags, cabinets, scenario IDs, chat dates and ticket months are derived in code.
+  - `corpus_docs.py`: front matter rendered in the contract's key order; parse/validate; reviewed-file protection. Fact checks are strict on numbers and IDs and loose on wording; also leak detection, a pasted-English check and a Tamil-share check.
+  - `corpus_gen.py`: one model call per document → JSON {title, body}, validate, retry once with the problems fed back, write. Rate limits (429/5xx) are retried with backoff and never end the batch.
+  - CLI flags: `--only S01,S02`, `--dry-run` (no model calls), `--skip-valid` (only regenerate missing or failed docs), `--check` (re-validate files on disk, e.g. after a human edit).
+  - 29 new tests with a fake generator (`tests/ingest/test_corpus.py`); no live calls.
+  - Output: `data/corpus/` = 43 docs (sop 9, manual 6, ticket 10, chat 12, wiki 6): 22 scenario documents + 21 distractors.
+- Key decisions + why:
+  - Decision 33: the build-time text models moved to the **global** endpoint with new IDs. `gemini-2.5-pro` and `gemini-2.5-flash` return 404 for this project in us-central1 and global; `gemini-3.1-pro-preview` (generator, judge) and `gemini-3.8-flash` (enrich) work on `global`. New config `TEXT_MODEL_LOCATION=global`. Live and `gemini-embedding-001` stay in us-central1, checked: the embedding model is not served on global.
+  - Decision 34: one call per *document*, not per scenario. The front matter is built in code, distractors are fixed briefs, and every document gets a "facts that must NOT appear" list.
+  - Pilot-driven fixes: v3 first pasted the English fact into Tamil chats ("NOC night shift saw a splitter alarm on CAB-C14 at 22:40…") and dated TKT-5521 to 2023. The prompt now requires Tamil documents to state facts in Tamil and says a ticket's facts are its own incident; ticket months come from the facts; the validator rejects pasted English runs (≥ 6 words) and requires ≥ 30% Tamil script in `ta` docs.
+  - Background docs must not describe a scenario's fault as resolved (the S05 chat had "new STB fitted, E-16 gone").
+- Changed vs previous version (prompts/corpus_generator v2 → v3, new file; v2 kept):
+  - Input is one document spec (facts merged across scenarios), not one scenario, because MAN-STB-01 (S03+S05) and SOP-DTH-02 (S03+S09) would otherwise be written twice with conflicting facts.
+  - New: a `forbidden` facts list; a distractor mode (`topic`); explicit rules (Tamil facts in Tamil; tickets describe their own incident and are dated 2026; background documents never resolve a scenario; never give OLT/GEM/VLAN values, which keeps S10 unanswerable).
+  - New: a `{{retry_feedback}}` section for the one retry.
+  - Output: `{title, body}` instead of `[{path, content}]`.
+- Measured effect: final `--check`: 43/43 valid. Runs: pilot S01 3/3 valid, but the chat had pasted English, so the prompt and validator were tightened; S01 + S05 pilot 6/6 valid, both chats needing the retry; full run stopped after 27 docs on a 429, so backoff and `--skip-valid` were added; the rerun wrote the other 16 (1 needed the retry). About 50 model calls in total. Scans: no real brands, phone numbers, emails or customer names; no OLT/GEM/VLAN text. pytest 262 passed; ruff clean.
+- Human review needed on:
+  - (1) Day-2 review of the Tamil chats and SOPs (set `reviewed_by` to keep your edits; run `--check` after editing). Look especially at CHAT-20261121-DTH: it uses the S05 service SVC-88126 and already concludes "STB fault", which runs ahead of the live scenario. Consider removing the service ID.
+  - (2) Some English facts read stiffly where the scenario sentence was woven in nearly verbatim (e.g. TKT-5521 "same symptom on CAB-C14 in August").
+  - (3) Update your local `.env`: `TEXT_MODEL_LOCATION=global`, `GENERATOR_MODEL_ID=gemini-3.1-pro-preview`, `ENRICH_MODEL_ID=gemini-3.8-flash`, `JUDGE_MODEL_ID=gemini-3.1-pro-preview`. It still names the retired 2.5 models, and env values override the new defaults.

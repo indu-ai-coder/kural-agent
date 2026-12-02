@@ -31,9 +31,12 @@ class Settings(BaseSettings):
     vad_silence_ms: int = 500
     embedding_model_id: str = "gemini-embedding-001"
     embedding_dim: int = 768
-    enrich_model_id: str = "gemini-2.5-flash"
-    generator_model_id: str = "gemini-2.5-pro"
-    judge_model_id: str = "gemini-2.5-pro"
+    # build-time text models live on the global endpoint (decision 33); Live + embeddings use
+    # GOOGLE_CLOUD_LOCATION
+    text_model_location: str = "global"
+    enrich_model_id: str = "gemini-3.8-flash"
+    generator_model_id: str = "gemini-3.1-pro-preview"
+    judge_model_id: str = "gemini-3.1-pro-preview"
 
     # ---- Firestore / Firebase ----
     firestore_database: str = "(default)"

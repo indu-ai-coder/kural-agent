@@ -37,7 +37,7 @@
 ## Day 2 · Wed 2 Dec: knowledge and the relay
 | ✓ | Task | Owner | Notes |
 |---|---|---|---|
-| [ ] | T04b corpus generation (~40–50 docs) | CC | Needs scenarios.yaml |
+| [x] | T04b corpus generation (~40–50 docs) | CC | 43 docs (22 scenario + 21 distractors), all valid; text models on `global` (decision 33) |
 | [ ] | Review generated Tamil chats + SOPs (set `reviewed_by`) | **You** | 1 h; fix unnatural Tamil |
 | [ ] | T05 ingest → Firestore + vector index | CC | |
 | [ ] | T06 retriever (dual query + RRF) | CC | |

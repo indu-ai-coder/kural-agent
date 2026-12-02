@@ -175,5 +175,8 @@ def test_write_seed_and_cli(tmp_path, capsys):
     assert sorted(written) == ["diag_rules", "line_state", "services", "van_stock"]
     main(["--spec", str(SPEC), "--seed", "--seed-out", str(tmp_path)])
     assert "services=30" in capsys.readouterr().out
-    with pytest.raises(SystemExit, match="T04b"):
-        main(["--spec", str(SPEC)])
+    # without --seed the CLI generates the corpus; a dry run calls no model and exits 0
+    with pytest.raises(SystemExit) as done:
+        main(["--spec", str(SPEC), "--only", "S01", "--dry-run", "--out", str(tmp_path / "c")])
+    assert done.value.code == 0
+    assert "dry-run" in capsys.readouterr().out
