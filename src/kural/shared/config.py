@@ -60,6 +60,7 @@ class Settings(BaseSettings):
     max_writes_per_session: int = 5
     retrieval_top_k: int = 5
     retrieval_min_score: float = 0.55
+    retrieval_timeout_s: float = 4.0
     store_transcripts: bool = True
     log_level: LogLevel = "INFO"
     prompt_live_system: str = "live_system_v3"

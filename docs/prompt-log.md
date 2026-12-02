@@ -297,3 +297,47 @@ How prompts evolved: runtime prompts (`/prompts`) and Claude Code task prompts (
   - Cold calls from the laptop: embed 3.0 s / KNN 2.6 s; warm 0.4 s / 0.8 s. Measure in-region from Cloud Run in T06/T13.
   - pytest 290 passed; ruff clean.
 - Human review needed on: when you edit corpus files in the Tamil review, re-run the ingest; only the edited chunks are re-embedded. The Docker images are not built here (Docker Desktop is off); T17 builds them with Cloud Build.
+
+### 2026-12-02 14:25 IST · T06 · Retriever: dual query, RRF, cabinet list, diversity (cross-language evidence)
+- Prompt given (excerpt): "Yes, start T06. Acceptance target: for the S01 hero question (Tamil, Tanglish and English versions), CHAT-20261118-NOC must appear in the top 5 alongside the SOP. Same for S07 (English question → Tamil chat CHAT-20261116-FLD). Try in this order and measure each step … Dual query … Cabinet/service boost … Source diversity … If the Tamil chat still misses: embed non-English chunks with their summary_en added … Record each step's effect in the prompt-log entry … Measure retrieval latency, and note that laptop timings aren't Cloud Run timings."
+- What I (Claude Code) did:
+  - `src/kural/relay/embedder.py`: one RETRIEVAL_QUERY embedding call for query_original + query_en (deduped); timeout + one retry on transient errors.
+  - `src/kural/relay/retriever.py`: `Retriever.search()` → `SearchOutcome(result, timings{embed_ms, knn_ms, total_ms}, ranked)`. Pipeline: parallel KNN (limit 20, COSINE) → min-score drop per list → source_types filter → tag/cabinet boost → cabinet list → RRF k=60 → diversity (cap 2/type, safety keep) → 120-word snippets.
+  - `VectorStore` / `ServiceDirectory` protocols with Firestore implementations: projection without the 768-float vectors; KNN timeout + one retry; services cached.
+  - Every step is a switch in `RetrieverOptions`.
+  - `scripts/probe_retrieval.py` measures the steps on the acceptance queries.
+  - New config `RETRIEVAL_TIMEOUT_S` (4 s).
+  - Tests: 16 unit tests with a fake embedder/store, plus 4 `live` acceptance tests (`uv run pytest -m live tests/relay`).
+  - The T09 httpx guard now checks import statements instead of the word "httpx".
+- Key decisions + why (decision 36): the service's cabinet becomes a **third ranked list** in RRF (retrieved chunks tagged with the service's cabinet, ordered by similarity), on top of the spec's +1-rank tag/cabinet boost. The spec boost alone never moved the Tamil CAB-C14 chat above rank 16. The safety-keep rule now swaps within the safety chunk's own source type, so the 2-per-type cap holds. Step 4 (re-embedding non-English chunks with the summary first) was measured offline and **not applied**: too small an effect.
+  - Two bugs found while measuring:
+    - (1) Firestore drops the computed `distance` field when the query has a `select()` projection unless `distance` is listed. Every similarity silently became 0 and all results were empty. Fixed, and a missing distance now raises an error.
+    - (2) From the laptop, one KNN stream hung until gRPC's deadline and an embedding call hung then failed with `ReadError`. Both calls now have a timeout and one retry, so a hung call can't stall a voice turn.
+- Changed vs previous version: no runtime prompt changed.
+- Measured effect: the cross-language evidence. Real Firestore (100 chunks) + gemini-embedding-001; query_en = the Live model's T03 rewrite for S01, a hand-written stand-in for S07.
+  - Table cells: **rank of the Tamil chat's best chunk in the fused list (✓ = in the returned top 5)**. The English source (SOP-FTTH-07 / MAN-MESH-01) was in the top 5 at every step (rank 1–2).
+
+  | Step (cumulative) | S01 Tamil | S01 Tanglish | S01 English | S07 English → Tamil chat |
+  |---|---|---|---|---|
+  | 0 single query (query_original), plain KNN | 11 ✗ | 7 ✗ | 15 ✗ | 1 ✓ |
+  | 1 + dual query (query_en) with RRF | 17 ✗ | 16 ✗ | 20 ✗ | 1 ✓ |
+  | 2 + tag/cabinet boost (+1 rank per match, spec) | 17 ✗ | 16 ✗ | 20 ✗ | 1 ✓ |
+  | 3 + diversity (2 per type, safety keep) | 17 ✗ | 16 ✗ | 20 ✗ | 1 ✓ |
+  | 3b cabinet boost of 5 ranks instead of 1 | 16 ✗ | 16 ✗ | 19 ✗ | 1 ✓ |
+  | **4 service's cabinet as a 3rd RRF list (adopted)** | **6 ✓** | **4 ✓** | **8 ✓** | **1 ✓** |
+
+  - With the adopted setting, the S01 top 5 holds all three S01 sources: SOP-FTTH-07 (#004 corrective + #001 safety), **TKT-5521** (the August ticket, #2) and **CHAT-20261118-NOC**. Example: Tanglish top 5 = SOP-FTTH-07#004, TKT-5521#001, CHAT-20261118-NOC#001, MAN-ONT-01#003, SOP-FTTH-07#001. Fused ranks 6/8 still land in the top 5 because diversity skips the 3rd+ SOP chunks.
+  - The dual query alone made S01 *worse*: the English rewrite pulls more English SOP chunks to the top and pushes the Tamil chat down. Its value for the S01 English and Tamil variants only shows once the cabinet signal is there.
+  - Step 4 measured offline: the chat's cosine to each query for different embedding texts, against the 5th-best competitor:
+
+    | Query | 5th-best | current title+text+summary | title+summary+text | title+summary | summary only |
+    |---|---|---|---|---|---|
+    | S01-ta | 0.731 | 0.710 | 0.714 | 0.719 | 0.754 |
+    | S01-tanglish | 0.736 | 0.734 | 0.737 | 0.736 | 0.771 |
+    | S01-en | 0.741 | 0.690 | 0.694 | 0.696 | 0.738 |
+    | query_en | 0.754 | 0.672 | 0.674 | 0.665 | 0.684 |
+
+    Reordering gains ~0.004 and even summary-only misses for English, so no re-ingest was needed.
+  - **Latency, laptop in Chennai → us-central1 (not Cloud Run timings):** medians per search: single query ≈ 1.15 s (embed ~0.45 s + KNN ~0.7 s); dual + cabinet list ≈ 1.3–1.4 s (embed ~0.45–0.5 s, KNN ~0.8–0.9 s, the two KNN calls run in parallel); occasional 2.3 s runs when a second KNN connection opens, and one 3.0 s embed outlier. The T06 target of < 300 ms p50 must be measured in-region from Cloud Run (T13/T18). From here the round trip dominates.
+  - pytest 306 passed + 4/4 live acceptance; ruff clean.
+- Human review needed on: (1) the S07 `query_en` in the probe is mine, not the Live model's. T07's gold queries (`query_en_ref`) will test this more broadly. (2) The cabinet list favours documents about the engineer's own cabinet. That is intended (local incidents matter), but a general question asked with a service ID will also see that cabinet's chats and tickets near the top. T07 recall will show whether it costs anything elsewhere.

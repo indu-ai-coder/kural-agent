@@ -40,7 +40,7 @@
 | [x] | T04b corpus generation (~40–50 docs) | CC | 43 docs (22 scenario + 21 distractors), all valid; text models on `global` (decision 33) |
 | [ ] | Review generated Tamil chats + SOPs (set `reviewed_by`) | **You** | 1 h; fix unnatural Tamil |
 | [x] | T05 ingest → Firestore + vector index | CC | 100 chunks embedded in Firestore, index READY; rerun skips unchanged |
-| [ ] | T06 retriever (dual query + RRF) | CC | |
+| [x] | T06 retriever (dual query + RRF) | CC | Acceptance met: Tamil chat + English source in top 5 for S01 (ta/tanglish/en) and S07; cabinet list (decision 36) |
 | [ ] | Write 20 gold queries (CC drafts, you correct) | You + CC | 30 min |
 | [ ] | T07 Recall@5 report (with and without `query_en`) | CC | |
 | [ ] | T10 relay WebSocket + Live session | CC | |

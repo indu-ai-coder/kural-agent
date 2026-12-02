@@ -159,12 +159,14 @@ def test_factory_rejects_backends_not_built_yet():
 
 def test_no_httpx_for_backends_outside_adapters():
     """CLAUDE.md / T09: only kural.relay.adapters may import httpx for these backends."""
+    import re
     from pathlib import Path
 
     relay = Path(__file__).resolve().parents[2] / "src/kural/relay"
     offenders = [
         p.relative_to(relay).as_posix()
         for p in relay.rglob("*.py")
-        if "adapters" not in p.parts and "httpx" in p.read_text(encoding="utf-8")
+        if "adapters" not in p.parts
+        and re.search(r"^\s*(import httpx|from httpx)", p.read_text(encoding="utf-8"), re.M)
     ]
     assert offenders == []
