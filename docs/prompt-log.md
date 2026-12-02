@@ -380,3 +380,11 @@ How prompts evolved: runtime prompts (`/prompts`) and Claude Code task prompts (
   - Chunk Recall@5 is below the 0.85 target; doc recall meets it.
   - pytest 313 passed (+4 live deselected); ruff clean.
 - Human review needed on: the gold drafts (re-run T07 after your edits; several "misses" may be gold-choice questions, e.g. Q10 expects MAN-STB-01#003 and Q18 expects SOP-DTH-02#001). After that: decide whether to trade some cabinet-list strength for chunk recall (e.g. cap the cabinet list at 2 entries) or to accept doc-level recall as the headline metric.
+
+### 2026-12-02 18:30 IST · CORPUS-FIX · CHAT-20261121-DTH no longer pre-empts S05
+- Prompt given (excerpt): "Did you fix CHAT-20261121-DTH (remove SVC-88126, keep the S05 facts, re-ingest)? If not, do that first." Also: "headline = doc Recall@5 with chunk recall and n alongside; don't tune the cabinet list now."
+- What I (Claude Code) did: rewrote the chat as an earlier case with a *different*, unnamed Adyar customer. SVC-88126 is removed, and the chat no longer says the team already concluded "STB fault" for the S05 service. The S05 fact line ("Recharge பண்ணதும் E-16 போகலனா resync பண்ணுங்க; resync-க்கும் போகலனா card slot fault, STB மாத்தணும்") is unchanged, van stock matches the seed (VAN-11 no HD box, VAN-15 one STB-HD), and "SR to the CPE team" was left out because that fact belongs to WIKI-04. `--check` 43/43 valid; ingest re-embedded exactly 1 chunk (99 unchanged). Recorded the human's metric decision as decision 37.
+- Key decisions + why: `reviewed_by` stays empty (a human hasn't reviewed it). Regenerating the corpus without `--skip-valid` would overwrite this edit; `--skip-valid` keeps it because it passes the checks.
+- Changed vs previous version: no runtime prompt changed.
+- Measured effect: corpus 43/43 valid; Firestore chunk CHAT-20261121-DTH#001 updated.
+- Human review needed on: the Tamil wording of the rewritten lines; set `reviewed_by` if you approve it.
