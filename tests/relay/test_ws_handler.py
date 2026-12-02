@@ -220,3 +220,13 @@ def test_bad_control_message_gets_an_error_not_a_crash(relay):
 
 def test_healthz():
     assert TestClient(app).get("/healthz").json() == {"status": "ok"}
+
+
+def test_no_origin_is_allowed_but_still_needs_a_valid_token(relay):
+    """Decision 39: a missing Origin (non-browser client) is fine; the token is not optional."""
+    client, _, connect = relay(FakeLiveSession())
+    with client.websocket_connect("/ws") as ws:
+        ws.send_text(json.dumps({"type": "start", "id_token": "forged"}))
+        with pytest.raises(WebSocketDisconnect) as closed:
+            ws.receive_json()
+    assert closed.value.code == 4401 and connect.configs == []

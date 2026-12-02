@@ -55,7 +55,7 @@
 | [ ] | T14 web audio core (mic, playback, barge-in flush) | CC | |
 | [ ] | T15 Firebase Auth sign-in | CC | Enable Google sign-in in Firebase console (You, 5 min) |
 | [ ] | T16 UI panels (follows slide 6 wireframe) | CC | |
-| [ ] | T17 deploy (relay, ops-mock, web) | CC + You | Approve IAM / console steps |
+| [ ] | T17 deploy (relay, ops-mock, web) | CC + You | Approve IAM / console steps. **Relay on Cloud Run: request timeout 3600 s (long WebSockets) and session affinity on**; relay service account needs `roles/run.invoker` on ops-mock |
 | [ ] | T18 smoke test on cloud (S01 Raise, S02 Fix) | CC | |
 | [ ] | **CHECKPOINT (18:00):** hero flow works on cloud? | You | If not, Day 4 morning fixes it and T19 is skipped |
 

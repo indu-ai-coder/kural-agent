@@ -424,3 +424,11 @@ How prompts evolved: runtime prompts (`/prompts`) and Claude Code task prompts (
     - `interrupted` + `turn_complete` relayed; a Tamil spoken reply (2.8 s) asking for the service ID.
   - go_away and 1006 were exercised with the fakes, not against the real service (they can't be forced on demand).
 - Human review needed on: Cloud Run settings for T17 (request timeout 3600 s for long WebSockets, session affinity); whether ALLOWED_ORIGINS should also require an Origin header once the web app exists (non-browser clients currently send none).
+
+### 2026-12-02 19:40 IST · ORIGIN · WebSocket Origin rule + Cloud Run notes
+- Prompt given (excerpt): "Origin decision: reject a WebSocket whose Origin header is present but not in ALLOWED_ORIGINS; allow requests with no Origin (non-browser clients) since the Firebase token is still required … Also add the Cloud Run settings (3600 s request timeout, session affinity) to the T17 notes in PLAN-4DAY.md."
+- What I (Claude Code) did: the rule was already how T10's `origin_allowed` behaves (tests for a listed origin, an unlisted origin → 4401 and a missing origin). Added a test that a client with no Origin and a forged token is still closed with 4401 before any Live session. Decision 39. T17 row in PLAN-4DAY.md now lists the relay's Cloud Run settings (request timeout 3600 s, session affinity) and the ops-mock invoker role.
+- Key decisions + why: decision 39 (human): browsers always send Origin, so the check stops other sites from using a signed-in user's token, while CLI clients keep working.
+- Changed vs previous version: no runtime prompt changed.
+- Measured effect: relay WS tests 12 passed.
+- Human review needed on: none.
