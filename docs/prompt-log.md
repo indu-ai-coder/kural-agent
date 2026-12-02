@@ -275,3 +275,25 @@ How prompts evolved: runtime prompts (`/prompts`) and Claude Code task prompts (
   - (1) Day-2 review of the Tamil chats and SOPs (set `reviewed_by` to keep your edits; run `--check` after editing). Look especially at CHAT-20261121-DTH: it uses the S05 service SVC-88126 and already concludes "STB fault", which runs ahead of the live scenario. Consider removing the service ID.
   - (2) Some English facts read stiffly where the scenario sentence was woven in nearly verbatim (e.g. TKT-5521 "same symptom on CAB-C14 in August").
   - (3) Update your local `.env`: `TEXT_MODEL_LOCATION=global`, `GENERATOR_MODEL_ID=gemini-3.1-pro-preview`, `ENRICH_MODEL_ID=gemini-3.8-flash`, `JUDGE_MODEL_ID=gemini-3.1-pro-preview`. It still names the retired 2.5 models, and env values override the new defaults.
+
+### 2026-12-02 10:09 IST · T05 · Ingest job: chunk → enrich → embed → Firestore + vector index
+- Prompt given (excerpt): "Rules for today: for every task, run pytest + ruff, add a prompt-log entry, commit to main with a conventional message, push, and tick it in handoff/PLAN-4DAY.md …" → "T05 ingest" (and "Tidy it" for the local .env).
+- What I (Claude Code) did: `python -m kural.ingest.run --corpus data/corpus [--rebuild]` (same entrypoint for the Cloud Run Job, `Dockerfile.ingest`).
+  - `chunkers.py`: heading sections for sop/manual/wiki, recognising `##`, bold-only and short numbered headings; sections under 40 words merged forward; over 450 tokens split with 50-token overlap. Tickets whole; chats in groups of 5–10 messages, never splitting one.
+  - `enrich.py`: chunk_enricher_v2 on ENRICH_MODEL_ID (JSON). Output validated and merged with deterministic metadata: regex cabinets, unknown tags/cabinets dropped, doc tags/lang as fallback; one extra try on bad JSON.
+  - `embed.py`: batched RETRIEVAL_DOCUMENT embeddings of title + text + summary_en.
+  - `run.py`: `FirestoreKbStore` with Vector storage. Skips unchanged chunks by `content_hash` (one query for the whole collection); prunes stale chunks and removed docs; failures are listed, not fatal; exit 1 if any.
+  - `retry.py`: the shared 429/5xx backoff, also used by corpus generation now.
+  - `scripts/create_vector_index.py` (+ `.sh` twin): `--async`, skips if the index exists.
+  - `content_hash` added to contracts §1 and `KbChunk`.
+  - 28 new tests, including an emulator round trip and "every scenario fact lands whole inside one chunk".
+  - Also tidied the local `.env` (human approved): removed duplicate 2.5 model lines; `LIVE_MODEL_ID=gemini-3.8-live`, `PROMPT_LIVE_SYSTEM=live_system_v3`.
+- Key decisions + why (decision 35): section-level chunks rather than packing up to 450 tokens, because the retriever trims snippets to 120 words, so a whole fact (safety line, LOS thresholds) must sit inside one small chunk (median 88 words, max 198); cabinet IDs on chunks come from a regex as well as the model, because they drive the retriever's boost; the hash covers text, doc metadata, enrich model + prompt version and embedding model + dim, so any of those changing re-embeds.
+- Changed vs previous version: no runtime prompt changed (chunk_enricher_v2 used as is).
+- Measured effect: real run on `kural-agent-indu/(default)`: 43 docs → 100 chunks (sop 36, manual 22, wiki 20, chat 12, ticket 10), 100 enriched + embedded, 0 failed (enrich 137 s at concurrency 8, embed 8.1 s, total 213 s). Rerun: 100 unchanged, 0 embedded, 25 s (was 58 s before the single-query fix). Vector index `CICAgOjXh4EK` READY (flat, 768). KNN probe from the laptop:
+  - Hero Tanglish query: SOP-FTTH-07 #002 / #004 / #001 in the top 6 (cos 0.75).
+  - English rewrite: SOP-FTTH-07 #002 / #003 (the −27/−30 dBm chunk) / #004 (cos 0.81).
+  - The Tamil NOC chat (CAB-C14) is **not** in the top 6 for either query. That is the cross-language gap T06's dual query + CAB-C14 boost has to close.
+  - Cold calls from the laptop: embed 3.0 s / KNN 2.6 s; warm 0.4 s / 0.8 s. Measure in-region from Cloud Run in T06/T13.
+  - pytest 290 passed; ruff clean.
+- Human review needed on: when you edit corpus files in the Tamil review, re-run the ingest; only the edited chunks are re-embedded. The Docker images are not built here (Docker Desktop is off); T17 builds them with Cloud Build.

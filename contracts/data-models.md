@@ -9,7 +9,7 @@ Domain (decisions 21–22): field engineers of a **fictional** broadband and DTH
 | Collection | Doc ID | Fields | Written by |
 |---|---|---|---|
 | `kb_docs` | `doc_id` | source_type, title, lang, uri, service_tags[], cabinet_ids[], updated_at | ingest |
-| `kb_chunks` | `chunk_id` = `{doc_id}#{n:03d}` | doc_id, source_type (`sop\|manual\|ticket\|chat\|wiki`), title, lang (`en\|ta\|mixed`), text, summary_en, service_tags[] (`ftth\|wifi\|dth`), cabinet_ids[], safety_critical (bool), uri, **embedding: Vector(EMBEDDING_DIM)**, updated_at | ingest |
+| `kb_chunks` | `chunk_id` = `{doc_id}#{n:03d}` | doc_id, source_type (`sop\|manual\|ticket\|chat\|wiki`), title, lang (`en\|ta\|mixed`), text, summary_en, service_tags[] (`ftth\|wifi\|dth`), cabinet_ids[], safety_critical (bool), uri, **embedding: Vector(EMBEDDING_DIM)**, content_hash (sha256 of text + doc metadata + enrich model/prompt version + embedding model/dim; unchanged → not re-embedded), updated_at | ingest |
 | `services` | `service_id` | service_type (`ftth\|dth`), plan, zone, area, cabinet_id (`CAB-C11`…`CAB-C16`; **null for DTH**, which has no street cabinet), devices[{device_id, kind (`ont\|router\|mesh\|stb\|lnb\|dish`), model}], status (`active\|suspended`) | seed |
 | `mock_line_state` | `service_id` | ont_status (`online\|los\|offline`), optical_rx_dbm, wifi{band, channel, neighbours_on_channel, clients, mesh_backhaul (`ok\|weak\|null`)}, dth{signal_quality_pct, entitlement_ok, stb_error}, after{`<action>`: {field overrides applied after that remote fix's default effect}}, updated_at | seed / ops-mock |
 | `mock_van_stock` | `{location}:{part_no}` | part_no, name, name_ta, qty, location (`VAN-xx` or `STORE-CHS`), compatible_service_types[], lead_time_days | seed / ops-mock |

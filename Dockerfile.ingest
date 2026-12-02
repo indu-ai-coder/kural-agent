@@ -1,0 +1,21 @@
+# Ingest job (T05) for Cloud Run Jobs: same entrypoint as local runs.
+#   docker build -f Dockerfile.ingest -t kural-ingest .
+#   gcloud run jobs deploy kural-ingest --image ... --region $RUN_REGION   (scripts/deploy.sh ingest)
+FROM python:3.12-slim
+
+COPY --from=ghcr.io/astral-sh/uv:0.9 /uv /usr/local/bin/uv
+ENV UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy PYTHONUNBUFFERED=1
+WORKDIR /app
+
+COPY pyproject.toml uv.lock README.md ./
+RUN uv sync --locked --no-dev --no-install-project
+
+# code, the enricher prompt and the reviewed corpus
+COPY src ./src
+COPY prompts ./prompts
+COPY data/corpus ./data/corpus
+RUN uv sync --locked --no-dev
+
+USER nobody
+ENTRYPOINT ["/app/.venv/bin/python", "-m", "kural.ingest.run"]
+CMD ["--corpus", "data/corpus"]

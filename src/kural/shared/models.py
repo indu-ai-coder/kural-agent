@@ -201,6 +201,7 @@ class KbChunk(Lenient):
     safety_critical: bool = False
     uri: str = ""
     embedding: list[float] | None = None
+    content_hash: str = ""  # ingest skips a chunk whose hash is unchanged
     updated_at: datetime | None = None
 
 

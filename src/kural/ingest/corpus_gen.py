@@ -13,6 +13,7 @@ import asyncio
 import json
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
+from functools import partial
 from pathlib import Path
 from typing import Any
 
@@ -31,12 +32,11 @@ from kural.ingest.corpus_docs import (
     tamil_share,
 )
 from kural.ingest.corpus_spec import DocSpec, all_specs, forbidden_facts, scenario_specs
+from kural.ingest.retry import BACKOFF_S, ModelUnavailable, with_backoff
 from kural.ingest.seed_data import build_all, load_scenarios
 from kural.shared import prompts
 
 PROMPT_NAME = "corpus_generator"
-RETRYABLE_CODES = {429, 500, 502, 503, 504}  # rate limit / server errors: wait and retry
-BACKOFF_S = (10.0, 20.0, 40.0, 80.0)
 Generate = Callable[[str], Awaitable[str]]  # prompt -> raw JSON text
 
 
@@ -163,26 +163,6 @@ def prompt_for(spec: DocSpec, ctx: Context, feedback: str = "none") -> str:
     )
 
 
-class ModelUnavailable(Exception):
-    """The model kept returning rate-limit or server errors."""
-
-
-async def call_with_backoff(
-    generate: Generate, prompt: str, delays: tuple[float, ...] = BACKOFF_S
-) -> str:
-    """Call the model; on 429/5xx wait and retry (these are not validation attempts)."""
-    for delay in (*delays, None):
-        try:
-            return await generate(prompt)
-        except Exception as exc:  # google.genai errors carry an HTTP `code`
-            if getattr(exc, "code", None) not in RETRYABLE_CODES:
-                raise
-            if delay is None:
-                raise ModelUnavailable(f"{exc.code} after {len(delays)} retries") from exc
-            await asyncio.sleep(delay)
-    raise AssertionError("unreachable")
-
-
 async def generate_doc(
     spec: DocSpec,
     ctx: Context,
@@ -212,7 +192,8 @@ async def generate_doc(
     for _ in range(2):
         attempts += 1
         try:
-            raw = await call_with_backoff(generate, prompt_for(spec, ctx, feedback), delays)
+            prompt = prompt_for(spec, ctx, feedback)
+            raw = await with_backoff(partial(generate, prompt), delays)
             doc = GeneratedDoc.model_validate_json(raw)
             text = render(build_meta(spec, doc.title), doc.body)
             problems = check(spec, text, forbidden)

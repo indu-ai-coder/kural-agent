@@ -39,7 +39,7 @@
 |---|---|---|---|
 | [x] | T04b corpus generation (~40–50 docs) | CC | 43 docs (22 scenario + 21 distractors), all valid; text models on `global` (decision 33) |
 | [ ] | Review generated Tamil chats + SOPs (set `reviewed_by`) | **You** | 1 h; fix unnatural Tamil |
-| [ ] | T05 ingest → Firestore + vector index | CC | |
+| [x] | T05 ingest → Firestore + vector index | CC | 100 chunks embedded in Firestore, index READY; rerun skips unchanged |
 | [ ] | T06 retriever (dual query + RRF) | CC | |
 | [ ] | Write 20 gold queries (CC drafts, you correct) | You + CC | 30 min |
 | [ ] | T07 Recall@5 report (with and without `query_en`) | CC | |
