@@ -25,6 +25,13 @@ Schema: `contracts/ws-protocol.schema.json`
 
 **Close codes:** 4401 auth failed, 4408 start timeout, 4429 rate limited, 4500 upstream (Live) error, 4000 normal.
 
+**Relay-side resilience (T10, decision 38).** The client socket survives Live reconnects:
+- `go_away` from Live → the relay forwards `go_away`, then resumes the Live session with the latest resumption handle at the next turn boundary (never cutting a reply), or 3 s before the deadline.
+- An abnormal Live close (1006 and other transient codes, dropped sockets) → `reconnecting {attempt}` to the client, back off 0.5 / 1 / 2 s, resume with the latest handle. After 3 failed attempts: `error` and close 4500.
+- Audio that arrives during a reconnect is dropped as stale; typed `text` is kept.
+- `ready` is always the first event after `start` (it is sent on the first successful Live connect), and `resume_update` carries every new handle (also stored on the `sessions` doc).
+- Browser `Origin` must be in ALLOWED_ORIGINS (otherwise 4401). Non-browser clients send no Origin and still need a valid token.
+
 ## 2. Relay ↔ Gemini Live (google-genai SDK, `vertexai=True`)
 Field names below were checked against `google-genai` 3.6.1 on Day 1 (T01); `spike/live_cli.py:build_config` is the working version.
 ```python

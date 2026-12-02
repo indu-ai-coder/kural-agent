@@ -388,3 +388,39 @@ How prompts evolved: runtime prompts (`/prompts`) and Claude Code task prompts (
 - Changed vs previous version: no runtime prompt changed.
 - Measured effect: corpus 43/43 valid; Firestore chunk CHAT-20261121-DTH#001 updated.
 - Human review needed on: the Tamil wording of the rewritten lines; set `reviewed_by` if you approve it.
+
+### 2026-12-02 19:11 IST · T10 · Relay WebSocket + Live session (resumption on go_away, reconnect on 1006)
+- Prompt given (excerpt): "Then start T10 (relay WebSocket + Live session) with gemini-3.8-live and live_system_v3, including session resumption on go_away and reconnect on 1006."
+- What I (Claude Code) did: `kural.relay.main:app` with `GET /healthz` and `WS /ws`.
+  - `ws_handler.py`: origin check → `start` within 5 s (4408) → Firebase token verified *before* any Live session (4401) → `sessions` doc → Live → `ready` → reader loop (binary audio, `text`, `vad_end`/`playback_started` noted for T13, `ui_decision` → not_implemented until T12, `stop`) → watchdog cleanup; close codes 4000 / 4401 / 4408 / 4500.
+  - `live_session.py`: `LiveSessionManager`, a connect → pump → reconnect loop:
+    - uplink (queue, ~5 s cap, oldest dropped) and downlink (audio → binary; transcripts partial/final with `lang`; interrupted; turn_complete; tool calls in tasks, always answered with their id, namespace prefix stripped; tool_call_cancellation honoured; resumption handles → client + Firestore);
+    - `go_away` → resume with the latest handle at the next turn boundary or 3 s before the deadline;
+    - 1006 and other transient closes → `reconnecting`, backoff 0.5/1/2 s, resume; 3 failures → `error` + 4500;
+    - turn and transcript rules per data-models §4 (typed text starts a turn and is its transcript).
+  - `live_config_builder`: api.md §2 config + session resumption + sliding-window compression; prompt `live_system_v3`, model `gemini-3.8-live` from config.
+  - `auth.py`: firebase-admin verification off the event loop; uid only as sha256[:12].
+  - `session_store.py`: Firestore + in-memory stores.
+  - `tools.py`: declarations from contracts/tools.json (+ stretch when ENABLE_FIELD_NOTES); `ToolDispatcher` interface + `StubDispatcher`.
+  - `lang_tag.py`: data-models §6.
+  - `Dockerfile.relay`; `scripts/ws_cli.py`.
+  - New config `FIREBASE_AUTH_EMULATOR_HOST` (local only).
+  - Tests: `tests/fakes/fake_live.py` (FakeLiveSession: scripted messages, `WaitFor`, injected 1006) + 39 new relay tests (`test_live_session.py` 15, `test_ws_handler.py` 11, `test_relay_parts.py` 13).
+  - ruff: tests may use polling helpers (ASYNC109/110 ignored under `tests/**`).
+- Key decisions + why (decision 38):
+  - Resilience lives in the relay, so the browser keeps one socket. The client only sees `go_away`/`reconnecting` events.
+  - A `go_away` resume waits for the turn to end so a spoken reply is never cut.
+  - `ready` is sent by the manager on the first Live connect, before any pump starts. A test caught `reconnecting` overtaking `ready` when the link dropped right after connecting.
+  - Audio queued during a reconnect is dropped as stale.
+  - Local runs verify real firebase-admin tokens from the Auth emulator; there is no auth bypass in the relay.
+  - Two test-harness bugs fixed along the way: Starlette's TestClient returns the close frame from `receive()` instead of raising (a helper looped forever), and the handler now cancels its child tasks if it is itself cancelled.
+- Changed vs previous version: no runtime prompt changed (live_system_v3 as configured).
+- Measured effect:
+  - pytest 353 passed (+4 live deselected); the relay suite ran 15 times in a row, all green. ruff clean.
+  - Manual run with the **real** `gemini-3.8-live` through the relay (Auth emulator token → `ws_cli.py` streaming `spike/audio/06_tanglish.wav`):
+    - `ready` → user transcripts tagged `en` / `tanglish`;
+    - the model called `search_knowledge` (stub answered `not_implemented`, as expected before T11);
+    - **two `resume_update` handles received**: 3.8-live accepts the session-resumption config;
+    - `interrupted` + `turn_complete` relayed; a Tamil spoken reply (2.8 s) asking for the service ID.
+  - go_away and 1006 were exercised with the fakes, not against the real service (they can't be forced on demand).
+- Human review needed on: Cloud Run settings for T17 (request timeout 3600 s for long WebSockets, session affinity); whether ALLOWED_ORIGINS should also require an Origin header once the web app exists (non-browser clients currently send none).

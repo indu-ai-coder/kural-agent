@@ -1,0 +1,21 @@
+# Relay (T10): FastAPI WebSocket service on Cloud Run, one Gemini Live session per client.
+#   docker build -f Dockerfile.relay -t kural-relay .
+# Cloud Run: set --timeout 3600 (long WebSockets) and session affinity; state lives in Firestore.
+FROM python:3.12-slim
+
+COPY --from=ghcr.io/astral-sh/uv:0.9 /uv /usr/local/bin/uv
+ENV UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy PYTHONUNBUFFERED=1
+WORKDIR /app
+
+COPY pyproject.toml uv.lock README.md ./
+RUN uv sync --locked --no-dev --no-install-project
+
+# code + what it loads at runtime: prompts and the tool contracts
+COPY src ./src
+COPY prompts ./prompts
+COPY contracts ./contracts
+RUN uv sync --locked --no-dev
+
+USER nobody
+ENV PORT=8080
+CMD ["sh", "-c", "exec /app/.venv/bin/uvicorn kural.relay.main:app --host 0.0.0.0 --port ${PORT} --ws-ping-interval 20 --ws-ping-timeout 20"]

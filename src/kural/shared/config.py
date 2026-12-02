@@ -42,6 +42,7 @@ class Settings(BaseSettings):
     firestore_database: str = "(default)"
     firestore_emulator_host: str | None = None
     firebase_project_id: str = "your-project-id"
+    firebase_auth_emulator_host: str | None = None  # local runs only (scripts/ws_cli.py)
     allowed_origins: str = "http://localhost:5173"
 
     # ---- Actions ----
@@ -87,6 +88,8 @@ class Settings(BaseSettings):
         """
         if self.firestore_emulator_host:
             os.environ["FIRESTORE_EMULATOR_HOST"] = self.firestore_emulator_host
+        if self.firebase_auth_emulator_host:  # firebase-admin reads it from the process env
+            os.environ["FIREBASE_AUTH_EMULATOR_HOST"] = self.firebase_auth_emulator_host
 
 
 @lru_cache
