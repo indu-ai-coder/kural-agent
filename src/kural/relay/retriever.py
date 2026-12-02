@@ -86,6 +86,7 @@ class SearchOutcome:
     result: SearchKnowledgeResult
     timings: dict[str, float]
     ranked: list[str] = field(default_factory=list)
+    top_similarity: float | None = None  # best raw cosine before filtering (diagnostics)
 
 
 def cabinet_match(hit: Hit, ref: ServiceRef | None) -> bool:
@@ -218,6 +219,7 @@ class Retriever:
         lists = await asyncio.gather(*(self.store.knn(v, o.knn_limit) for v in vectors))
         t2 = time.perf_counter()
         ref = await ref_task
+        top_similarity = max((h.similarity for hits in lists for h in hits), default=None)
         lists = [
             [h for h in hits if h.similarity >= o.min_score and _type_ok(h, source_types)]
             for hits in lists
@@ -238,7 +240,7 @@ class Retriever:
             "knn_ms": round((t2 - t1) * 1000, 1),
             "total_ms": round((time.perf_counter() - t0) * 1000, 1),
         }
-        return SearchOutcome(result, timings, [h.chunk_id for h in ordered])
+        return SearchOutcome(result, timings, [h.chunk_id for h in ordered], top_similarity)
 
     async def _service(self, service_id: str | None) -> ServiceRef | None:
         if not service_id or self.services is None or not self.options.boost:

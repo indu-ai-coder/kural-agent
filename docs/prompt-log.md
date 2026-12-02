@@ -349,3 +349,34 @@ How prompts evolved: runtime prompts (`/prompts`) and Claude Code task prompts (
 - Changed vs previous version: no runtime prompt changed.
 - Measured effect: n/a (draft data; T07 measures it).
 - Human review needed on: wording and naturalness of the Tamil/Tanglish/mixed queries, the gold chunk choice per query (especially Q10, Q11, Q18, which name fewer documents), and the two S10-style questions. Set `reviewed_by` on lines you've checked.
+
+### 2026-12-02 15:01 IST · T07 · Retrieval eval (Recall@5) on the draft gold queries
+- Prompt given (excerpt): "… Then start T07 straight away on the drafts; I'll correct them in parallel and we'll re-run T07 if my edits change any. T07 report: Recall@5 overall, split by (with/without service ID) and by language direction, comparing step 0 (single query) vs the adopted retriever, plus latency."
+- What I (Claude Code) did: `uv run python -m kural.eval.recall --gold data/eval/gold_queries.jsonl` runs three modes and writes `docs/eval-report.md` between `<!-- recall:start -->` / `<!-- recall:end -->`:
+  - `step0`: single query, plain KNN.
+  - `adopted`: the T06 retriever with query_original only.
+  - `adopted+en`: the T06 retriever with `query_en_ref` as query_en.
+
+  Metrics: chunk Recall@5 (spec), doc Recall@5, cross-language gold-chunk recall (Tamil-side query → English source; English query → Tamil chat), unanswerable "no result" rate with top similarities, and latency p50/p95. Also filled the Summary row and test-set note in the report. `SearchOutcome` gains `top_similarity` (diagnostics only). 7 tests with a fake retriever, including that the gold file points at real chunk IDs.
+- Key decisions + why: kept the retriever as adopted in T06. A measured tweak (only chunks about ≤ 2 cabinets enter the cabinet list, to keep the six-cabinet map WIKI-03 out) changed doc recall 0.92 → 0.94 and nothing else, so it was reverted rather than adding a setting for one query. Didn't tune anything against the gold set (spec: "do not tune the gold set to fit").
+- Changed vs previous version: no runtime prompt changed.
+- Measured effect (20 **draft** gold queries, 18 answerable; real Firestore; laptop → us-central1):
+
+  | Slice | n | step0 chunk | adopted chunk | adopted+en chunk | step0 doc | adopted doc | adopted+en doc |
+  |---|---|---|---|---|---|---|---|
+  | All answerable | 18 | 0.82 | 0.72 | 0.79 | 0.86 | 0.84 | **0.92** |
+  | With service ID | 9 | 0.81 | 0.74 | 0.81 | 0.85 | 0.85 | 0.89 |
+  | Without service ID | 9 | 0.83 | 0.70 | 0.76 | 0.87 | 0.83 | 0.94 |
+  | ta | 5 | 0.93 | 0.67 | 0.93 | 0.93 | 0.67 | 0.93 |
+  | tanglish | 5 | 0.73 | 0.73 | 0.80 | 0.80 | 0.93 | 0.93 |
+  | mixed | 2 | 0.83 | 0.58 | 0.58 | 0.83 | 0.83 | 0.83 |
+  | en | 6 | 0.81 | 0.81 | 0.72 | 0.86 | 0.92 | 0.92 |
+
+  - Cross-language gold chunks in the top 5 (step0 / adopted / adopted+en): Tamil-side → English source 0.74 / 0.58 / 0.74 (19 chunks); English → Tamil chat 1.00 / 1.00 / 1.00 (4 chunks).
+  - Unanswerable (Q19, Q20): 0/2 return no result in every mode. Their top similarity is 0.66 vs a minimum top-1 of 0.72 on answerable queries: a threshold could separate them, but on 2 samples the margin is too thin to set one yet. Until then, saying "not in the documents" relies on the prompt's grounding rule.
+  - Latency p50 / p95: step0 1175 / 2092 ms, adopted 968 / 2104, adopted+en 1361 / 1398 (embed ~0.4–0.47 s, KNN 0.47–0.9 s). Laptop timings, not Cloud Run.
+  - Reading: the adopted retriever with the English rewrite finds more of the right **documents** (0.92 vs 0.86) but fewer of the exact gold **chunks** (0.79 vs 0.82). Without the rewrite it is worse than step 0, especially for Tamil queries (0.67), so query_en matters.
+  - Most misses come from (1) the cabinet list promoting cabinet-tagged documents that aren't about the question (WIKI-03 cabinet map, the Adyar maintenance chat in Q03/Q12) and (2) the 2-per-type cap filled by the wrong SOP's chunks (Q07, Q17, Q18).
+  - Chunk Recall@5 is below the 0.85 target; doc recall meets it.
+  - pytest 313 passed (+4 live deselected); ruff clean.
+- Human review needed on: the gold drafts (re-run T07 after your edits; several "misses" may be gold-choice questions, e.g. Q10 expects MAN-STB-01#003 and Q18 expects SOP-DTH-02#001). After that: decide whether to trade some cabinet-list strength for chunk recall (e.g. cap the cabinet list at 2 entries) or to accept doc-level recall as the headline metric.

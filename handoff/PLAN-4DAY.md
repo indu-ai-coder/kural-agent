@@ -41,8 +41,8 @@
 | [ ] | Review generated Tamil chats + SOPs (set `reviewed_by`) | **You** | 1 h; fix unnatural Tamil |
 | [x] | T05 ingest → Firestore + vector index | CC | 100 chunks embedded in Firestore, index READY; rerun skips unchanged |
 | [x] | T06 retriever (dual query + RRF) | CC | Acceptance met: Tamil chat + English source in top 5 for S01 (ta/tanglish/en) and S07; cabinet list (decision 36) |
-| [ ] | Write 20 gold queries (CC drafts, you correct) | You + CC | 30 min |
-| [ ] | T07 Recall@5 report (with and without `query_en`) | CC | |
+| [ ] | Write 20 gold queries (CC drafts, you correct) | You + CC | 30 min; drafts committed 2 Dec (c258bab), awaiting review |
+| [x] | T07 Recall@5 report (with and without `query_en`) | CC | On draft gold: adopted+en chunk 0.79 / doc 0.92 vs step 0 0.82 / 0.86; re-run after gold review |
 | [ ] | T10 relay WebSocket + Live session | CC | |
 | [ ] | T11 tool dispatcher (5 read tools) | CC | |
 | [ ] | **Feedback:** ask 2–3 colleagues to record the 8 voice-eval lines; record one set at a real roadside | You | 30 min; used in T22 |
