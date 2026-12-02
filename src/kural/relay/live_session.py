@@ -126,6 +126,7 @@ class LiveSessionManager:
         self._queue: asyncio.Queue[tuple[str, Any]] = asyncio.Queue(maxsize=QUEUE_FRAMES)
         self._go_away_deadline: float | None = None
         self._tool_tasks: dict[str, asyncio.Task] = {}
+        self._turn_ctx: TurnContext | None = None
 
     # ------------------------------------------------------------------ client side
     def push_audio(self, frame: bytes) -> None:
@@ -149,8 +150,13 @@ class LiveSessionManager:
         self.closed.set()
 
     def context(self) -> TurnContext:
-        """Context handed to tool handlers for the current turn."""
-        return TurnContext(self.session_id, self.state.turn, self.uid_hash, self.state.user_text)
+        """The current turn's context (one object per turn, so citations and timings collect)."""
+        if self._turn_ctx is None or self._turn_ctx.turn != self.state.turn:
+            self._turn_ctx = TurnContext(
+                self.session_id, self.state.turn, self.uid_hash, emit=self._send
+            )
+        self._turn_ctx.latest_user_transcript = self.state.user_text
+        return self._turn_ctx
 
     # ------------------------------------------------------------------ main loop
     async def run(self) -> None:

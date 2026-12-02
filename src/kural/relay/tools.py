@@ -8,6 +8,7 @@ ENABLE_FIELD_NOTES=true). Models sometimes prefix tool names with a made-up name
 from __future__ import annotations
 
 import json
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Protocol
@@ -44,8 +45,10 @@ class TurnContext:
     turn: int
     uid_hash: str
     latest_user_transcript: str = ""
-    citations: list[str] = field(default_factory=list)
-    tool_ms: dict[str, float] = field(default_factory=dict)
+    citations: list[str] = field(default_factory=list)  # chunk IDs returned this turn
+    tool_ms: dict[str, float] = field(default_factory=dict)  # per tool, this turn
+    retrieval: dict[str, float] = field(default_factory=dict)  # embed/knn/total ms
+    emit: Callable[[Any], Awaitable[None]] | None = None  # send an event to the client
 
 
 class ToolDispatcher(Protocol):

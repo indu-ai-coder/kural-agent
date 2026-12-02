@@ -64,6 +64,8 @@ async def run(args: argparse.Namespace) -> int:
     if not token:
         raise SystemExit("need --token, or FIREBASE_AUTH_EMULATOR_HOST for a local test user")
     reply = bytearray()
+    followups = list(args.followup or [])
+    replies_before = 0
     t_start = time.perf_counter()
     async with websockets.connect(args.url, max_size=None) as ws:
         await ws.send(json.dumps({"type": "start", "id_token": token, "resume_handle": None}))
@@ -82,7 +84,14 @@ async def run(args: argparse.Namespace) -> int:
                 else:
                     sender = asyncio.create_task(stream_audio(ws, read_wav(args.wav)))
             if event["type"] == "turn_complete" and reply:
-                break
+                if followups:  # the engineer answers Kural's question with a typed reply
+                    text = followups.pop(0)
+                    print(f"[cli] follow-up: {text}", flush=True)
+                    await ws.send(json.dumps({"type": "text", "text": text}))
+                    replies_before = len(reply)
+                    continue
+                if len(reply) > replies_before:
+                    break
         if sender:
             sender.cancel()
         await ws.send(json.dumps({"type": "stop"}))
@@ -104,6 +113,9 @@ def show(event: dict) -> None:
         print(f"[{kind}] {json.dumps(rest, ensure_ascii=False)}")
     elif kind == "ready":
         print(f"[ready] session={event['session_id']} model={event.get('model_id')}")
+    elif kind == "citations":
+        ids = ", ".join(f"{i['chunk_id']} ({i['lang']})" for i in event["items"])
+        print(f"[citations] {ids}", flush=True)
     elif kind == "resume_update":
         print("[resume_update] handle received")
 
@@ -114,6 +126,7 @@ def main() -> None:
     p.add_argument("--url", default="ws://localhost:8080/ws")
     p.add_argument("--wav", type=Path, default=Path("spike/audio/06_tanglish.wav"))
     p.add_argument("--text", help="send this typed text instead of audio")
+    p.add_argument("--followup", action="append", help="typed reply after each answer (repeatable)")
     p.add_argument("--token", help="Firebase ID token (default: Auth emulator test user)")
     p.add_argument("--out", type=Path, default=Path("spike/out/ws_cli_reply.wav"))
     raise SystemExit(asyncio.run(run(p.parse_args())))

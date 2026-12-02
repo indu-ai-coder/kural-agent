@@ -19,25 +19,57 @@ def get_deps() -> RelayDeps:
     """Real services, built once per process (tests override this)."""
     from google import genai
 
+    from kural.relay.adapters import (
+        get_network_ops_adapter,
+        get_service_request_adapter,
+        get_stock_adapter,
+    )
     from kural.relay.auth import FirebaseVerifier
+    from kural.relay.dispatcher import build_dispatcher
     from kural.relay.live_session import live_config_builder
     from kural.relay.session_store import FirestoreSessionStore
-    from kural.relay.tools import StubDispatcher, load_declarations
+    from kural.relay.tools import load_declarations
     from kural.shared.config import get_settings
     from kural.shared.firestore import get_db
 
     s = get_settings()
+    db = get_db()
     client = genai.Client(
         vertexai=True, project=s.google_cloud_project, location=s.google_cloud_location
     )
     return RelayDeps(
         settings=s,
         verifier=FirebaseVerifier(s),
-        store=FirestoreSessionStore(get_db()),
+        store=FirestoreSessionStore(db),
         connect=lambda model, config: client.aio.live.connect(model=model, config=config),
         build_config=live_config_builder(s, load_declarations(s)),
-        dispatcher=StubDispatcher(),  # T11 replaces it
+        dispatcher=build_dispatcher(
+            build_retriever(s, db),
+            get_service_request_adapter(s),
+            get_stock_adapter(s),
+            get_network_ops_adapter(s),
+            s.tool_timeout_s,
+        ),
     )
+
+
+def build_retriever(s, db):  # noqa: ANN001, ANN201
+    """T06 retriever on Firestore + query embeddings (options from config)."""
+    from kural.relay.embedder import GeminiQueryEmbedder
+    from kural.relay.retriever import (
+        FirestoreServiceDirectory,
+        FirestoreVectorStore,
+        Retriever,
+        RetrieverOptions,
+    )
+
+    embedder = GeminiQueryEmbedder(
+        s.embedding_model_id, s.embedding_dim, s.google_cloud_project, s.google_cloud_location,
+        timeout_s=s.retrieval_timeout_s,
+    )  # fmt: skip
+    options = RetrieverOptions(top_k=s.retrieval_top_k, min_score=s.retrieval_min_score)
+    store = FirestoreVectorStore(db, timeout_s=s.retrieval_timeout_s)
+    return Retriever(embedder, store, FirestoreServiceDirectory(db), options)
 
 
 @app.get("/healthz")

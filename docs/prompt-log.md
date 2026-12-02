@@ -432,3 +432,26 @@ How prompts evolved: runtime prompts (`/prompts`) and Claude Code task prompts (
 - Changed vs previous version: no runtime prompt changed.
 - Measured effect: relay WS tests 12 passed.
 - Human review needed on: none.
+
+### 2026-12-02 19:58 IST · T11 · Tool dispatcher: knowledge, service, diagnostics, stock, open SRs (acceptance partly met)
+- Prompt given (excerpt): "Yes, start T11 … T11 acceptance: the S01 Tanglish clip through the relay gets a grounded spoken answer that uses search_knowledge (SOP + Tamil NOC chat) and get_service/run_diagnostics, and S10 gets 'not in the documents' rather than an invented value."
+- What I (Claude Code) did:
+  - `src/kural/relay/dispatcher.py`: `Dispatcher.handle(name, args, ctx)` validates args with the pydantic models, applies a per-tool timeout (`TOOL_TIMEOUT_S`, 3 s), and maps errors to contract shapes: invalid_arguments, unknown_tool, not_found, timeout, backend_unavailable; write tools → not_available_yet until T12. It never raises into the Live loop and records per-tool ms on the turn context.
+  - `tool_handlers/`:
+    - `knowledge` → T06 retriever; emits `citations` (doc_id, `kb://` uri) and records chunk IDs and retrieval timings on the turn.
+    - `network`: get_service / run_diagnostics (reads only).
+    - `stock`: check_van_stock, filtered by the service's type; get_open_requests.
+    - `ids`: "88107" / "S V C 8 8 1 0 7" → SVC-88107 and "C-14" → CAB-C14, because the model passes IDs as heard.
+  - `TurnContext` is now one object per turn, with an `emit` callback. Relay `get_deps` wires the retriever and the mock adapters from config.
+  - `scripts/ws_cli.py` prints citations and supports `--followup` typed replies.
+  - New config `TOOL_TIMEOUT_S`.
+  - 26 tests (`tests/relay/test_dispatcher.py`), including one end to end through ops-mock on the Firestore emulator.
+- Key decisions + why: compact results (nulls dropped from diagnostics, five fields per stock row) because every token adds latency; a write tool gets an explicit "not available yet" result instead of a stub error, so the model tells the engineer.
+- Changed vs previous version: no runtime prompt changed.
+- Measured effect: pytest 380 passed (+4 live deselected); ruff clean. Real runs through the local relay (gemini-3.8-live; ops-mock on 8081 reading the seeded real Firestore; Auth emulator; `TOOL_TIMEOUT_S=8` because laptop retrieval can take 2–5 s cold):
+  - **S01 clip alone:** the recorded `06_tanglish.wav` has **no service ID**. Kural searched (SOP-FTTH-07 #001/#002, MAN-ONT-01) and answered with grounded safety + "measure power at the drop", then asked for the service ID. No cabinet list without an ID, so the Tamil NOC chat was not retrieved. After a follow-up "SVC-88107" it called get_service and asked for a power-meter reading, without a second search.
+  - **Clip + "SVC-88107. Remote-a check pannunga, cabinet-la edhavadhu problem-aa?":** get_service + run_diagnostics + get_open_requests (all ok, ~2 s each). The answer (Tamil) said LOS means a fibre cut or connection problem and to check the patch cord and drop cable. **No knowledge search that turn, and the −31.2 dBm reading was not mentioned.**
+  - **S01 sample question with the ID (typed):** get_service + search_knowledge with the service ID. Citations: **SOP-FTTH-07#004, TKT-5521#001, MAN-ONT-01#003, CHAT-20261118-NOC#001, SOP-FTTH-07#001**. Spoken Tanglish answer, safety first: "Fibre-la direct-a paakkadheenga, adhu kannukku aabathu. Patch cord mattum drop cable-la break irukka-nu check pannunga." **The splitter alarm on CAB-C14 (the NOC chat's fact) was retrieved but not voiced.**
+  - **S10 (typed, SVC-88115):** search returned unrelated chunks; the answer was "GEM port config details are not in the documents", **no invented value** ✓ (it did not offer a NOC SR).
+  - Tool latency from the laptop: 1.9–2.3 s per ops-mock call, 2.3–5.0 s per search (cold).
+- Human review needed on: acceptance is partly met: the right tools run and both sources are retrieved, but the spoken reply uses only the SOP. Decide (1) whether to re-record the S01 clip with the service ID in it (as in the scenario's sample question), and (2) whether a live_system_v4 line should make Kural mention a known incident on the service's cabinet (from a retrieved chat or ticket) and search again once an ID arrives. T11 is not ticked until then.
