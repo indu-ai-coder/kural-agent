@@ -57,6 +57,7 @@ def get_deps() -> RelayDeps:
             s.tool_timeout_s,
             incidents=incidents,
             incidents_max=s.related_incidents_max,
+            incidents_max_age_days=s.related_incidents_max_age_days,
         ),
     )
 

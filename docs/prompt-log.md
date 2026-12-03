@@ -506,3 +506,33 @@ How prompts evolved: runtime prompts (`/prompts`) and Claude Code task prompts (
 
   Incident lookup from the laptop: cold load > 1.5 s (first call times out, the load finishes in the background), then 0 ms. get_service 0.9–2.8 s from the laptop. pytest 393 passed; ruff clean.
 - Human review needed on: (1) **run_diagnostics dropped to 0/6** on V01: the model now answers from the incident and skips the reading. Options: a get_service description line "then run_diagnostics", or accept it (the incident is the root cause). (2) In 3 runs the CLI sent "SVC-88107" after Kural's short acknowledgement, before its turn-1 answer; the T22 harness must wait for the answer after tools, not the first turn_complete. (3) TKT-5533's front matter has `cabinet_ids: []` but its text and chunk tags say CAB-C14 (corpus review).
+
+### 2026-12-03 19:25 IST · T11 follow-up · related_incidents guardrails (decision 42); Live reconnect replays the open turn (decision 43)
+- Prompt given (excerpt): "Guardrails for related_incidents: only chat/ticket chunks whose cabinet tag exactly matches the service's cabinet; none for DTH … Return them as 'related incidents on this cabinet' with date and citation, not as the cause. The model decides relevance. Prefer the most recent; drop ones older than about 90 days relative to the newest corpus date … Contract change is additive … Re-run V01 six times and report: how often turn 2 now voices the CAB-C14 incident, TTFA, and any stall. Also look into the run that stalled after the Live reconnect."
+- What I (Claude Code) did:
+  - **Dates:** `src/kural/ingest/dates.py` takes the date from the chat ID or the ticket's `Date:` line (three formats in the corpus). Ingest stores `doc_date` on `kb_docs`/`kb_chunks`. `scripts/backfill_doc_dates.py` set it on the 22 live chat/ticket chunks without re-embedding. Test: every chat and ticket in the corpus gets a date.
+  - **Guardrails** (`src/kural/relay/incidents.py`, `get_service` handler):
+    - exact cabinet tag; never for DTH;
+    - dated chats/tickets only, newest first (same date: chat first);
+    - none older than `RELATED_INCIDENTS_MAX_AGE_DAYS` (90) before the newest chat/ticket in the corpus;
+    - each item has `date` and is cited;
+    - `related_incidents_note` says "Context only, not a confirmed cause: mention one only if it fits the symptom, with its date."
+    - Dropped my earlier "tickets naming the service first" ranking in favour of plain recency.
+    - Real DB: CAB-C14 → CHAT-20261118-NOC (18 Nov) + TKT-5533 (27 Oct); TKT-5521 (12 Aug) is now outside the window. CAB-C16's March ticket is dropped too.
+  - **Contract (additive):** `RelatedIncident` model; `GetServiceResult.related_incidents` and `related_incidents_note` optional; `tools.json` 2.2.0; `data-models.md` §1 (`doc_date`) and §2; `docs/api.md`; parity test in `tests/shared/test_models.py`; `.env.example` and the CLAUDE.md env list.
+  - **Reconnect stall** (decision 43): a link that dies mid-turn loses that turn: frames sent to the dead link, cancelled tool calls, and a resume handle from before the turn. The resumed session then waits for input already given. On reconnect, the relay now replays the open turn's transcript as text: same client turn, no new transcript event, the cut reply's text reset, queued typed text not doubled, a completed turn never replayed. 4 new FakeLiveSession tests.
+  - **The 101 s silence in the first re-run** (relay log: clip ended ~13:45:25, first tool call 13:47:17, no error or reconnect) was the test client. `ws_cli` stopped sending audio 1.5 s after the clip, so the Live API's activity detection never closed the turn. `ws_cli` now keeps the mic open with silence until reply audio arrives (1.5–20 s), as a real mic does. It also prints TTFA per turn, follows up only after the clip's speech has ended, and reports a stall after `--timeout` instead of hanging.
+- Key decisions + why: decision 42 (the human's guardrails; corpus-relative age because the demo corpus is fixed in Nov 2026); decision 43 (replaying user input is neither an LLM call nor a decision; the guard must keep confirmations single-use in T12 so a replayed "yes" can't double a write).
+- Changed vs previous version: `contracts/tools.json` 2.1.0 → 2.2.0, get_service description: incidents are "context, not a confirmed cause … mention one only if it fits the symptom, with its date … otherwise ignore it". No `/prompts` change (live_system_v4).
+- Measured effect (gemini-3.8-live, live_system_v4, local relay, real Firestore; V01 = no-ID clip, then typed "SVC-88107"):
+
+  | V01 turn 2 | v4 only (6) | + decision 41 (6) | + 42/43, old CLI (6) | + 42/43, open-mic CLI (6) |
+  |---|---|---|---|---|
+  | CAB-C14 NOC chat voiced | 0 | 6 | 4 (3 dated "Nov 18") | **4, all dated "November 18"** |
+  | Other | — | — | 1 voiced the Aug ticket (from its own search_knowledge, not related_incidents); 1 no output transcript | 1 said only "-31.2 dBm, adhu LOS" (chose not to mention it); 1 CLI stopped after a "பார்க்கிறேன்" ack turn |
+  | run_diagnostics | 4 | 0 | 4 | **5** |
+  | Turn 2 TTFA (from sending the ID) | — | — | 3.5 / 4.4 / 5.6 / 6.1 / 6.1 / 6.2 s | 2.7 / 3.0 / 4.0 / 4.1 / 4.1 / 4.5 s (median 4.0 s) |
+  | Stall / reconnect | 1 stall after a reconnect | 0 | 1 × 101 s silence (client), 0 reconnects | **0 / 0** |
+
+  Turn 2 TTFA includes get_service + run_diagnostics from the laptop (0.9–1.5 s + 0.6–1.1 s) before the model speaks; Cloud Run will be lower. Turn 1 TTFA (0.0–0.2 s from the end of the clip) isn't meaningful for this clip: the model starts answering at the pause inside the question. The replay path did not trigger live (no link drops in 12 runs) and is covered by unit tests only. pytest 409 passed; ruff clean.
+- Human review needed on: (1) whether "mention it only if it fits" is the right bar: 1 of 6 answers stated the reading but not the incident. (2) The T22 harness must treat a short acknowledgement turn as not yet answered (run 4). (3) T14 web client: keep streaming mic frames (silence included) until the reply starts; never stop sending at the end of speech. (4) T12: confirmation IDs single-use, so a replayed turn can't double a write.

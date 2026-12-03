@@ -23,6 +23,7 @@ from typing import Any, Protocol
 
 from kural.ingest.chunkers import Chunk, chunk_document
 from kural.ingest.corpus_docs import front_matter_errors, parse
+from kural.ingest.dates import doc_date
 from kural.ingest.embed import EmbedBatch, embed_all, embedding_text
 from kural.ingest.enrich import Complete, Enrichment, enrich_chunk
 from kural.shared import prompts
@@ -125,6 +126,7 @@ def chunk_record(
         "cabinet_ids": enr.cabinet_ids,
         "safety_critical": enr.safety_critical,
         "uri": meta["uri"],
+        "doc_date": meta.get("doc_date"),  # chats/tickets only (decision 42)
         "embedding": vector,
         "content_hash": digest,
         "updated_at": datetime.now(UTC),
@@ -150,6 +152,7 @@ async def ingest(
     stored = await store.all_chunk_hashes()  # one query for the whole collection
     todo: list[tuple[dict, Chunk, str]] = []
     for meta, body in docs:
+        meta["doc_date"] = doc_date(meta["doc_id"], meta["source_type"], body)
         chunks = chunk_document(meta["doc_id"], meta["source_type"], body)
         stats.docs += 1
         stats.chunks += len(chunks)
@@ -165,7 +168,8 @@ async def ingest(
         if stale:
             await store.delete_chunks(stale)
             stats.deleted_chunks += len(stale)
-        await store.put_doc({k: meta[k] for k in DOC_FIELDS} | {"updated_at": datetime.now(UTC)})
+        doc = {k: meta[k] for k in DOC_FIELDS} | {"doc_date": meta["doc_date"]}
+        await store.put_doc(doc | {"updated_at": datetime.now(UTC)})
     log(f"{stats.docs} docs, {stats.chunks} chunks, {len(todo)} to enrich + embed")
     await _process(todo, store, complete, embed_batch, concurrency, stats, log)
     current = {meta["doc_id"] for meta, _ in docs}

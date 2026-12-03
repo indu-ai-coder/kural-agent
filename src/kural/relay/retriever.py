@@ -255,7 +255,7 @@ def _type_ok(hit: Hit, source_types: list[str] | None) -> bool:
 # ------------------------------------------------------------------ Firestore implementations
 CHUNK_FIELDS = (
     "doc_id", "source_type", "title", "lang", "text", "summary_en",
-    "service_tags", "cabinet_ids", "safety_critical",
+    "service_tags", "cabinet_ids", "safety_critical", "doc_date",
 )  # fmt: skip
 DISTANCE_FIELD = "distance"
 

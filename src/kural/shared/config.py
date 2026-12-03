@@ -64,6 +64,7 @@ class Settings(BaseSettings):
     retrieval_min_score: float = 0.55
     retrieval_timeout_s: float = 4.0
     related_incidents_max: int = 2  # cabinet chats/tickets added to get_service (decision 41)
+    related_incidents_max_age_days: int = 90  # vs the newest chat/ticket date (decision 42)
     store_transcripts: bool = True
     log_level: LogLevel = "INFO"
     prompt_live_system: str = "live_system_v4"

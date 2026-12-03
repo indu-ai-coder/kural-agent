@@ -1,5 +1,5 @@
 {
-  "version": "2.1.0",
+  "version": "2.2.0",
   "notes": "Gemini Live function declarations for telecom field engineers (decision 21/22). Loaded by kural.relay.tools.load_tools(). Descriptions are part of the prompt: version changes in docs/prompt-log.md. Stretch tools live in tools_stretch.json and are loaded only when ENABLE_FIELD_NOTES=true.",
   "function_declarations": [
     {
@@ -43,7 +43,7 @@
     },
     {
       "name": "get_service",
-      "description": "Look up a customer service by service ID: service type (ftth or dth), plan, area, street cabinet, devices and number of open service requests, plus related_incidents: recent NOC/field chats and tickets about the same street cabinet. Call it as soon as the engineer mentions a service ID. If a related incident fits the symptom, mention it in one short sentence after the safety line. Never ask for or repeat customer names or phone numbers.",
+      "description": "Look up a customer service by service ID: service type (ftth or dth), plan, area, street cabinet, devices and number of open service requests, plus related_incidents: recent NOC/field chats and tickets recorded on the same street cabinet, each with its date. They are context, not a confirmed cause. Call it as soon as the engineer mentions a service ID. If one fits the symptom, mention it in one short sentence with its date after the safety line; otherwise ignore it. Never ask for or repeat customer names or phone numbers.",
       "parameters": {
         "type": "object",
         "properties": {

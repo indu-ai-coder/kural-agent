@@ -94,6 +94,26 @@ def test_refused_is_not_a_stored_status() -> None:
         )
 
 
+def test_get_service_related_incidents_are_optional_and_dated() -> None:
+    base = {"service_id": "SVC-88107", "service_type": "ftth", "plan": "p", "area": "a",
+            "cabinet_id": "CAB-C14", "devices": [], "open_requests": 0}  # fmt: skip
+    assert m.GetServiceResult.model_validate(base).related_incidents == []  # additive
+    item = {
+        "chunk_id": "CHAT-20261118-NOC#001",
+        "source_type": "chat",
+        "title": "t",  # fmt: skip
+        "lang": "ta",
+        "snippet": "s",
+        "safety_critical": False,
+        "date": "2026-11-18",
+    }
+    _roundtrip(
+        m.GetServiceResult, base | {"related_incidents": [item], "related_incidents_note": "n"}
+    )
+    with pytest.raises(ValidationError):
+        m.RelatedIncident.model_validate({k: v for k, v in item.items() if k != "date"})
+
+
 def test_tool_results() -> None:
     _roundtrip(m.ProposeResult, {"confirmation_id": "ca_ABCdef123456", "readback_text": "r"})
     _roundtrip(

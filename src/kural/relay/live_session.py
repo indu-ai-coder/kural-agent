@@ -123,6 +123,7 @@ class LiveSessionManager:
         self.closed = asyncio.Event()
         self.connects = 0
         self.dropped_frames = 0
+        self.replayed_turns = 0
         self._queue: asyncio.Queue[tuple[str, Any]] = asyncio.Queue(maxsize=QUEUE_FRAMES)
         self._go_away_deadline: float | None = None
         self._tool_tasks: dict[str, asyncio.Task] = {}
@@ -170,7 +171,7 @@ class LiveSessionManager:
                     if self.connects == 1 and self.on_ready is not None:
                         await self.on_ready()
                     self.connected.set()
-                    self._drop_stale_audio()
+                    self._requeue_after_connect(replay=self.connects > 1)
                     end = await self._pump(live)
                 if end == "client_closed":
                     return
@@ -359,8 +360,14 @@ class LiveSessionManager:
         await self._send_user_final()
         await self._send_agent_final()
 
-    def _drop_stale_audio(self) -> None:
-        """After a (re)connect, audio captured during the gap is stale; typed text is kept."""
+    def _requeue_after_connect(self, replay: bool) -> None:
+        """After a (re)connect: drop stale gap audio, keep typed text, replay an open turn.
+
+        A link that dies mid-turn loses that turn: frames sent to the dead link, cancelled tool
+        calls, and a resume handle from before the turn. The new session would wait for input
+        the engineer already gave, so the open turn's transcript is sent again as text (same
+        client turn, no new transcript event). Text still queued is not duplicated.
+        """
         kept = []
         while not self._queue.empty():
             item = self._queue.get_nowait()
@@ -368,6 +375,14 @@ class LiveSessionManager:
                 kept.append(item)
             else:
                 self.dropped_frames += 1
+        s = self.state
+        text = s.user_text.strip()
+        if replay and not s.awaiting_turn and text and ("text", s.user_text) not in kept:
+            kept.insert(0, ("text", text))
+            s.agent_text, s.model_speaking = "", False  # the cut reply starts again
+            self.replayed_turns += 1
+            fields = {"session_id": self.session_id, "turn": s.turn, "chars": len(text)}
+            log.info("replaying the open turn after reconnect", extra={"fields": fields})
         for item in kept:
             self._queue.put_nowait(item)
 

@@ -258,6 +258,74 @@ async def test_audio_queued_during_a_reconnect_is_dropped_as_stale():
     assert second.sent_audio == [] and mgr.dropped_frames >= 5
 
 
+async def test_an_open_spoken_turn_is_replayed_as_text_after_a_drop():
+    """The V01 stall: the link died mid-turn and the resumed session waited forever."""
+    first = FakeLiveSession([
+        WaitFor(lambda s: len(s.sent_audio) >= 1),
+        user_says("ONT la LOS red light, "), user_says("enna pannanum?"),
+        agent_says("Fibre end-a "), LiveClosed(1006),
+    ])  # fmt: skip
+    second = FakeLiveSession([
+        WaitFor(lambda s: len(s.sent_text) >= 1),
+        agent_says("drop cable power check pannunga."), audio(), turn_complete(),
+    ])  # fmt: skip
+    mgr, sink, _ = await make(FakeConnect(first, second))
+    task = asyncio.create_task(mgr.run())
+    await until(lambda: mgr.connects == 1)
+    mgr.push_audio(b"\x00" * 640)
+    await until(lambda: sink.of("turn_complete"))
+    await finish(mgr, task)
+    assert second.sent_text == ["ONT la LOS red light, enna pannanum?"]
+    assert mgr.replayed_turns == 1 and [e.attempt for e in sink.of("reconnecting")] == [1]
+    users = [e for e in sink.of("transcript") if e.role == "user" and e.final]
+    assert len(users) == 1 and users[0].turn_id == 1  # no second turn for the replay
+    agent = [e for e in sink.of("transcript") if e.role == "agent" and e.final]
+    assert agent[-1].text == "drop cable power check pannunga."  # the cut reply is not glued on
+    assert sink.of("turn_complete")[0].turn_id == 1
+
+
+async def test_an_open_typed_turn_is_replayed_once():
+    first = FakeLiveSession([WaitFor(lambda s: s.sent_text == ["SVC-88107"]), LiveClosed(1006)])
+    second = FakeLiveSession([WaitFor(lambda s: len(s.sent_text) >= 1), audio(), turn_complete()])
+    mgr, sink, _ = await make(FakeConnect(first, second))
+    task = asyncio.create_task(mgr.run())
+    await until(lambda: mgr.connects == 1)
+    await mgr.push_text("SVC-88107")
+    await until(lambda: sink.of("turn_complete"))
+    await finish(mgr, task)
+    assert second.sent_text == ["SVC-88107"]
+
+
+async def test_text_typed_during_the_gap_is_sent_once_and_not_doubled_by_the_replay():
+    first = FakeLiveSession([WaitFor(lambda s: s.sent_text == ["first"]), LiveClosed(1006)])
+    second = FakeLiveSession([WaitFor(lambda s: len(s.sent_text) >= 1), audio(), turn_complete()])
+    mgr, sink, _ = await make(FakeConnect(first, second))
+    mgr.backoff_s = (0.3, 0.3, 0.3)
+    task = asyncio.create_task(mgr.run())
+    await until(lambda: mgr.connects == 1)
+    await mgr.push_text("first")
+    await until(lambda: sink.of("reconnecting"))
+    await mgr.push_text("SVC-88107")  # typed while the link is down: queued, now the open turn
+    await until(lambda: sink.of("turn_complete"))
+    await finish(mgr, task)
+    assert second.sent_text == ["SVC-88107"] and mgr.replayed_turns == 0
+
+
+async def test_a_completed_turn_is_not_replayed():
+    first = FakeLiveSession([
+        WaitFor(lambda s: len(s.sent_audio) >= 1),
+        user_says("hello"), agent_says("hi"), audio(), turn_complete(), LiveClosed(1006),
+    ])  # fmt: skip
+    second = FakeLiveSession()
+    mgr, _, _ = await make(FakeConnect(first, second))
+    task = asyncio.create_task(mgr.run())
+    await until(lambda: mgr.connects == 1)
+    mgr.push_audio(b"\x00" * 640)
+    await until(lambda: mgr.connects == 2)
+    await finish(mgr, task)
+    assert second.sent_text == [] and mgr.replayed_turns == 0
+
+
 async def test_reconnect_attempts_are_bounded():
     connect = FakeConnect(LiveClosed(1006), LiveClosed(1006), LiveClosed(1006), LiveClosed(1006))
     mgr, sink, _ = await make(connect)

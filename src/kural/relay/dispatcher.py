@@ -103,6 +103,7 @@ def build_dispatcher(
     timeout_s: float,
     incidents: Any = None,
     incidents_max: int = 2,
+    incidents_max_age_days: int = 90,
 ) -> Dispatcher:
     """The five read tools of T11 (get_service adds cabinet incidents, decision 41)."""
     from kural.relay.tool_handlers.knowledge import KnowledgeHandler
@@ -112,7 +113,7 @@ def build_dispatcher(
     return Dispatcher(
         [
             KnowledgeHandler(retriever),
-            ServiceHandler(netops, incidents, incidents_max),
+            ServiceHandler(netops, incidents, incidents_max, incidents_max_age_days),
             DiagnosticsHandler(netops),
             StockHandler(stock, netops),
             OpenRequestsHandler(sr),

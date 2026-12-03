@@ -34,10 +34,10 @@ scenarios:
           tools: [get_service, run_diagnostics]
           tool_args:
             get_service: {service_id: SVC-88107}
-          citations: [CHAT-20261118-NOC, TKT-5521]
+          citations: [CHAT-20261118-NOC]  # TKT-5521 (Aug) is outside the 90-day window
           facts:
             - "power -31.2 dBm, which is LOS"
-            - "NOC saw a splitter alarm on cabinet CAB-C14 with 9 customers in LOS"
+            - "NOC saw a splitter alarm on cabinet CAB-C14 with 9 customers in LOS (18 Nov)"
           action: none
           post_check: null
           language: tanglish

@@ -378,6 +378,12 @@ class SearchKnowledgeResult(Lenient):
     note: str | None = None
 
 
+class RelatedIncident(SearchResultItem):
+    """A chat or ticket recorded on the service's street cabinet, with its date."""
+
+    date: str  # ISO YYYY-MM-DD (the chat's or ticket's date)
+
+
 class GetServiceResult(Lenient):
     service_id: str
     service_type: ServiceType
@@ -386,8 +392,10 @@ class GetServiceResult(Lenient):
     cabinet_id: str | None = None
     devices: list[Device]
     open_requests: int = 0
-    # relay-added (decision 41): chats/tickets tagged with this cabinet; omitted when empty
-    related_incidents: list[SearchResultItem] = Field(default_factory=list)
+    # relay-added, optional (decisions 41, 42): recent chats/tickets on this cabinet; omitted
+    # when empty. Context for the model, not a diagnosis.
+    related_incidents: list[RelatedIncident] = Field(default_factory=list)
+    related_incidents_note: str | None = None
 
 
 ServiceInfo = GetServiceResult
