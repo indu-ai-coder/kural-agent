@@ -41,8 +41,8 @@
 | [ ] | Review generated Tamil chats + SOPs (set `reviewed_by`) | **You** | 1 h; fix unnatural Tamil |
 | [x] | T05 ingest → Firestore + vector index | CC | 100 chunks embedded in Firestore, index READY; rerun skips unchanged |
 | [x] | T06 retriever (dual query + RRF) | CC | Acceptance met: Tamil chat + English source in top 5 for S01 (ta/tanglish/en) and S07; cabinet list (decision 36) |
-| [ ] | Write 20 gold queries (CC drafts, you correct) | You + CC | 30 min; drafts committed 2 Dec (c258bab), awaiting review |
-| [x] | T07 Recall@5 report (with and without `query_en`) | CC | On draft gold: adopted+en chunk 0.79 / doc 0.92 vs step 0 0.82 / 0.86; re-run after gold review |
+| [x] | Write 20 gold queries (CC drafts, you correct) | You + CC | Drafts 2 Dec (c258bab); reviewed 3 Dec (ChatGPT-assisted, applied by Claude, human-approved); `reviewed_by` set |
+| [x] | T07 Recall@5 report (with and without `query_en`) | CC | Reviewed gold (3 Dec): adopted+en doc 0.98 / chunk 0.86 (n = 18), draft was 0.92 / 0.79; chunk ≥ 0.8, so no cabinet experiment (decision 37) |
 | [x] | T10 relay WebSocket + Live session | CC | Real gemini-3.8-live run OK; resumption on go_away + reconnect on 1006 (decision 38) |
 | [x] | T11 tool dispatcher (5 read tools) | CC | Acceptance on the typed S01 question + S10 with live_system_v4 (decision 40); the no-ID clip + typed "SVC-88107" is voice scenario V01; get_service adds cabinet incidents (decision 41) |
 | [ ] | **Feedback:** ask 2–3 colleagues to record the 8 voice-eval lines; record one set at a real roadside | You | 30 min; used in T22 |

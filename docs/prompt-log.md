@@ -536,3 +536,38 @@ How prompts evolved: runtime prompts (`/prompts`) and Claude Code task prompts (
 
   Turn 2 TTFA includes get_service + run_diagnostics from the laptop (0.9–1.5 s + 0.6–1.1 s) before the model speaks; Cloud Run will be lower. Turn 1 TTFA (0.0–0.2 s from the end of the clip) isn't meaningful for this clip: the model starts answering at the pause inside the question. The replay path did not trigger live (no link drops in 12 runs) and is covered by unit tests only. pytest 409 passed; ruff clean.
 - Human review needed on: (1) whether "mention it only if it fits" is the right bar: 1 of 6 answers stated the reading but not the incident. (2) The T22 harness must treat a short acknowledgement turn as not yet answered (run 4). (3) T14 web client: keep streaming mic frames (silence included) until the reply starts; never stop sending at the end of speech. (4) T12: confirmation IDs single-use, so a replayed turn can't double a write.
+
+### 2026-12-03 21:24 IST · T07 re-run · Recall@5 on the reviewed gold queries (draft vs reviewed)
+- Prompt given (excerpt): "Gold queries are reviewed (data/eval/gold_queries.jsonl; review assisted by ChatGPT, applied and adjusted by Claude: neutral Q18 wording, Q03 kept English, Q07 kept Tamil). Re-run T07 and report draft vs reviewed numbers side by side, and log the review provenance in prompt-log." Human chose to record provenance in `reviewed_by`.
+- **Review provenance:**
+  - Drafts: Claude Code, 2 Dec (commit c258bab).
+  - Review: suggestions from ChatGPT; applied and adjusted by Claude, with three adjustments the human named: neutral wording for Q18, Q03 kept in English, Q07 kept in Tamil. Approved by the human.
+  - `reviewed_by` on all 20 rows = "human (ChatGPT-assisted review, applied by Claude Code) 2026-12-03".
+  - The review sheet `data/eval/gold_review.md` was the working aid; it is not committed and not for submission.
+  - Tool note: ChatGPT was used only offline on eval data, not in the product.
+- **What the review changed (vs c258bab):**
+  - 7 gold chunks removed as not answering the query: Q02 SOP-FTTH-07#003, Q03 SOP-WIFI-03#003, Q09 WIKI-04#001, Q10 MAN-STB-01#003, Q12 WIKI-02#002, Q17 WIKI-05#001, Q18 SOP-DTH-02#001.
+  - 6 queries reworded to sound like an engineer or to be neutral: Q01, Q03 ("SVC-88112", "channel"), Q10, Q13, Q17, Q18 (adds partial viewing; "how should I escalate").
+  - No query added or removed; languages and service IDs unchanged.
+- What I (Claude Code) did: ran `kural.eval.recall` on the reviewed gold (report block regenerated: "20 human-reviewed"). Also re-ran the draft gold on today's corpus, to separate the review's effect from the CHAT-20261121-DTH rewrite made after the draft run. Added a hand-written comparison under the generated block in `docs/eval-report.md`. Ticked the gold row in PLAN-4DAY.md.
+- Key decisions + why: per decision 37, headline = doc Recall@5 with chunk recall and n. Chunk recall is 0.86 ≥ 0.80, so the "top-2 cabinet entries" experiment is **not** triggered.
+- Changed vs previous version: no prompt changed.
+- Measured effect:
+
+| adopted+en (headline mode) | Draft gold, 2 Dec corpus | Draft gold, today's corpus | **Reviewed gold, today's corpus** |
+|---|---|---|---|
+| Doc Recall@5 (n = 18 answerable) | 0.92 | 0.92 | **0.98** |
+| Chunk Recall@5 | 0.79 | 0.77 | **0.86** |
+| With / without service ID (chunk) | 0.81 / 0.76 | 0.78 / 0.76 | 0.81 / 0.91 |
+| ta / tanglish / mixed → en (chunk) | 0.74 (19) | 0.68 (19) | 0.72 (18) |
+| en → ta (chunk) | 1.00 (4) | 1.00 (4) | 1.00 (4) |
+| step 0 chunk / doc | 0.82 / 0.86 | 0.82 / 0.86 | 0.90 / 0.93 |
+| Unanswerable with no result | 0/2 | 0/2 | 0/2 |
+| Misses (gold chunks not in top 5) | 10 queries | 11 queries | 6 queries |
+
+  - Reading the table: the corpus edit alone cost 0.02 chunk recall (Q05 now misses SOP-DTH-02#004). The review's +0.09 chunk / +0.06 doc comes mostly from removing gold chunks that were misses, so it measures cleaner gold, not a better retriever.
+  - Q03's neutral rewording ("channel", no "Wi-Fi") costs one chunk: SOP-WIFI-03#004 is now missed.
+  - Remaining misses (adopted+en): Q03, Q04 (SOP-WIFI-03#003), Q05 and Q06 (SOP-DTH-02#004), Q07 (SOP-FTTH-03#003), Q17 (SOP-DTH-02#001). All are second SOP chunks behind a chat/ticket/manual of the same topic; the per-type cap (2) and RRF push them to rank 6+.
+  - Latency p50 1.36 s (adopted+en, laptop).
+  - Unanswerable queries still return results (top similarity 0.66 vs 0.73 minimum for answerable). The model, not the retriever, has to say "not in the documents" (as on S10 in T11).
+- Human review needed on: whether the 6 remaining misses justify a retriever change (for example raising the per-type cap for `sop` when the query has no service ID). Not needed under decision 37.
