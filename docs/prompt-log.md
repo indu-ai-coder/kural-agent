@@ -571,3 +571,32 @@ How prompts evolved: runtime prompts (`/prompts`) and Claude Code task prompts (
   - Latency p50 1.36 s (adopted+en, laptop).
   - Unanswerable queries still return results (top similarity 0.66 vs 0.73 minimum for answerable). The model, not the retriever, has to say "not in the documents" (as on S10 in T11).
 - Human review needed on: whether the 6 remaining misses justify a retriever change (for example raising the per-type cap for `sop` when the query has no service ID). Not needed under decision 37.
+
+### 2026-12-03 21:45 IST · Corpus · Chat speaker roster (one name = one team); 8 scenario chats reviewed by Indu
+- Prompt given (excerpt): "Normalise chat speaker labels in data/corpus/chat/*.md with a fixed roster (one name = one team): Karthik (NOC · night), Siva (NOC · day), Ramesh (Field · Velachery), Suresh (Fibre team), Murugan (DTH lead), Bala (DTH field), Prakash (Field · Guindy), Dinesh (Field · Adyar). Map each existing speaker by their role in that chat. Edit labels only; don't change message text or facts. Run generate --check, set reviewed_by: "Indu" on the 8 scenario chats (I've reviewed them), re-ingest changed chunks, commit." Human answered one question: change the single in-text vocative in CHAT-20261124-FLD.
+- What I (Claude Code) did: relabelled all 12 chats with an explicit per-chat old → new map. A scripted check confirmed the message text after every label is unchanged, apart from the one approved vocative.
+  - **Constraints honoured:** each speaker mapped by role and area (WIKI-03 cabinet → area: Adyar C11/C12, Velachery C13/C14, Guindy C15/C16). Vans stay with one owner each: VAN-07 (FTTH) = Ramesh, VAN-11 (DTH) = the DTH team (Bala takes from it; Murugan reports its stock), VAN-15 (mixed) = Dinesh. Names spoken inside messages still match their speaker: "Karthik," / "ஆமா Suresh" (14 Nov), "Noted Karthik" (22 Nov), "Super Ramesh" (24 Nov).
+  - **Per-chat map:**
+    - 10 Nov: Karthik → Dinesh, Ramesh → Ramesh.
+    - 12 Nov (S02, Adyar Wi-Fi): Karthik → Dinesh, Siva → Siva.
+    - 14 Nov (Adyar maintenance): Karthik → Karthik, Ramesh → Dinesh (works near CAB-C11), Suresh → Suresh.
+    - 15 Nov (S04): Ramesh (senior, tip) → Ramesh, Karthik → Prakash, Siva → Dinesh.
+    - 16 Nov (S07, Adyar mesh): Karthik → Dinesh, Ramesh (NOC) → Siva.
+    - 18 Nov (S01): the morning asker → Siva (NOC · day), the one reporting the night alarm → Karthik (NOC · night), Suresh → Suresh.
+    - 19 Nov (STB update): Karthik → Bala, Ramesh → Murugan, Suresh (NOC) → Siva.
+    - 20 Nov (S03): pattern-sharer → Murugan, Guindy-bound engineer with VAN-11 → Bala.
+    - 21 Nov (S05): engineer at the customer → Bala, advisor "அண்ணா" → Murugan, VAN-15 owner → Dinesh.
+    - 22 Nov (S06): Karthik → Karthik, Ramesh → Prakash (in Guindy), Suresh → Suresh.
+    - 23 Nov (S09): Karthik → Bala, Murugan → Murugan, second DTH speaker → Ramesh (Velachery local).
+    - 24 Nov (Guindy van breakdown): Karthik → Prakash, Ramesh → Ramesh, Suresh → Suresh.
+  - **One text change** (human-approved): in CHAT-20261124-FLD, "கார்த்திக், mechanic…" → "பிரகாஷ், mechanic…", because the addressed engineer is now Prakash.
+  - `reviewed_by: "Indu"` on the 8 scenario chats (S01–S07, S09).
+  - `generate --check`: 43 ok (10 reviewed).
+  - Re-ingest: 14 chunks enriched + embedded (12 chats + WIKI-04 #001/#003, the human's uncommitted WIKI-04 edit, committed separately), 86 unchanged, 0 failed, 58 s. `doc_date` is written by ingest now.
+- Key decisions + why: map by role in that chat, not by the old name, as asked. Where the roster has one person per area/team, other teams' people stand in. 15 Nov has two non-Velachery field engineers discussing Velachery complaints; 23 Nov has Ramesh as the second DTH-side speaker.
+- Changed vs previous version: no prompt changed. Chat chunk text changed (labels), so the embeddings changed slightly.
+- Measured effect: pytest 409 passed; ruff clean. Retrieval not re-measured (labels only); T07/T11 can be re-run if needed.
+- Human review needed on:
+  - (1) Two role compromises: 15 Nov (Prakash/Dinesh on Velachery tickets) and 22 Nov (Karthik, NOC · night, posting at 09:15; kept because "Noted Karthik" names him).
+  - (2) Tickets still name engineers ("Engineer: Karthik (Fibre team)" etc. in 10 tickets); out of scope here.
+  - (3) `data/eval/gold_review.md` quotes the old labels (not committed).
