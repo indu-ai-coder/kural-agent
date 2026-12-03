@@ -49,6 +49,7 @@ async def test_second_5xx_is_unavailable():
     with pytest.raises(AdapterError) as err:
         await MockStockAdapter(client_with(handler)).lookup("x")
     assert err.value.code == "unavailable" and len(calls) == 2
+    assert err.value.uncertain  # a 5xx may have been applied
 
 
 async def test_timeout_is_retried_then_unavailable():
@@ -61,7 +62,22 @@ async def test_timeout_is_retried_then_unavailable():
     with pytest.raises(AdapterError) as err:
         await MockStockAdapter(client_with(handler)).lookup("x")
     assert err.value.code == "unavailable" and "ReadTimeout" in err.value.message
-    assert len(calls) == 2
+    assert len(calls) == 2 and err.value.uncertain  # the backend may still have done it
+
+
+async def test_writes_use_the_write_timeout_and_reads_the_default():
+    seen = []
+
+    def handler(request):
+        seen.append((request.method, request.extensions["timeout"]["read"]))
+        return httpx.Response(200, json=[] if request.method == "GET" else {"ok": True})
+
+    http = httpx.AsyncClient(transport=httpx.MockTransport(handler), base_url="http://ops",
+                             timeout=3.0)  # fmt: skip
+    client = OpsMockClient(http, None, write_timeout_s=5.0)
+    await client.call("GET", "/van-stock")
+    await client.call("POST", "/service-requests", json={}, idempotency_key="ca_AAAAAAAAAAAA")
+    assert seen == [("GET", 3.0), ("POST", 5.0)]
 
 
 @pytest.mark.parametrize(
@@ -83,7 +99,7 @@ async def test_4xx_maps_to_codes_without_retry(status, code):
 
     with pytest.raises(AdapterError) as err:
         await MockStockAdapter(client_with(handler)).lookup("x")
-    assert err.value.code == code and len(calls) == 1
+    assert err.value.code == code and len(calls) == 1 and not err.value.uncertain
     if status == 422:
         assert "bad channel" in err.value.message
 

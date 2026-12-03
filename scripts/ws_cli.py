@@ -169,6 +169,10 @@ def show(event: dict) -> None:
     elif kind == "citations":
         ids = ", ".join(f"{i['chunk_id']} ({i['lang']})" for i in event["items"])
         print(f"[citations] {ids}", flush=True)
+    elif kind == "action_update":
+        keep = ("status", "confirmation_id", "readback_text", "external_id", "reason", "post_check")
+        shown = {k: event[k] for k in keep if event.get(k)}
+        print(f"[action] {json.dumps(shown, ensure_ascii=False)}", flush=True)
     elif kind == "resume_update":
         print("[resume_update] handle received")
 

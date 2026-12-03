@@ -600,3 +600,34 @@ How prompts evolved: runtime prompts (`/prompts`) and Claude Code task prompts (
   - (1) Two role compromises: 15 Nov (Prakash/Dinesh on Velachery tickets) and 22 Nov (Karthik, NOC · night, posting at 09:15; kept because "Noted Karthik" names him).
   - (2) Tickets still name engineers ("Engineer: Karthik (Fibre team)" etc. in 10 tickets); out of scope here.
   - (3) `data/eval/gold_review.md` quotes the old labels (not committed).
+
+### 2026-12-03 23:55 IST · T12 · ConfirmationGuard + propose/confirm tools + post-check
+- Prompt given (excerpt): "Leave the retriever. Before the final eval report, re-run T07 once on the relabelled corpus (85 s) so the published numbers match the final data. Now start T12." Spec: handoff/tasks/03-relay-client.md T12, contracts/data-models.md §4. Human decisions during the task: write timeout = outcome unknown, stay pending (decision 45).
+- What I (Claude Code) did (tests first):
+  - `guard_tokens.py`: NFC + casefold, split on whitespace/punctuation (no `\b`), neutral phrases removed, yes = an affirmation and no negation. 27 tests, including `சரி` intact, "book" ≠ ok, and NFD-decomposed `போடுங்க`.
+  - `pending_store.py`: Memory and Firestore stores. `transition(expected → new)` is atomic (Firestore transaction; on contention it re-reads and retries 3 rounds, returning False when another writer won). Emulator tests include a 5-way race with exactly one winner (6/6 runs).
+  - `guard.py` `ConfirmationGuard.propose / confirm / expire_stale`:
+    - **propose:** pydantic plus domain rules (service exists; cabinet known; parts in the catalogue; action fits ftth/dth; channel allowed for the band; band required); rate limit on committed writes per session; template read-backs (`reprovision_ont` always says ~2 minutes offline); IDs normalised.
+    - **confirm**, every §4 check in order: session, expiry, already decided, later turn for voice, explicit yes (UI taps skip both). Then one adapter call with key = confirmation_id; after a remote fix, diagnostics again as `post_check`.
+    - A per-ID lock and the atomic transition mean concurrent voice + UI confirms write once. `action_update` goes out on every change; failed writes are logged with their cause.
+    - 40 tests.
+  - `tool_handlers/actions.py`: `propose_service_request`, `propose_remote_fix`, `confirm_action`; the confirm runs shielded, so a tool timeout never leaves the store and the screen out of step.
+  - **Wiring:** dispatcher (write tools only when a guard is wired; `WRITE_TOOL_TIMEOUT_S`); `ws_handler`: `ui_decision` → the same `guard.confirm(via="ui")`, then a model note from `prompts/ui_decision_note_v1.md` via `LiveSessionManager.push_context` (a turn with no user transcript, so it can never pass as a spoken yes); 30 s expiry timer per session. `main.py` shares the adapters and the cached service directory (`known_cabinet`).
+  - **Acceptance test:** no `.create(` / `.execute(` outside `guard.py` and the adapters; two reviewed store calls are allow-listed by exact line.
+  - End-to-end WS test: model proposes → card → `ui_decision` → committed → the model hears the outcome; one write.
+  - `scripts/ws_cli.py` prints `action_update`.
+- Found in the live runs (gemini-3.8-live, local relay, ops-mock on the real Firestore, demo data reset afterwards with `scripts/seed.py --reset --yes`):
+  1. **A write timeout was stored as `failed` although the backend had made the SR** (POST > 3 s × 2 from the laptop; SR-20001 existed). Human chose decision 45: `AdapterError.uncertain` (timeouts, dropped connections, 5xx) → outcome `unknown`, still `pending`, retry window restarts; the next yes retries with the same key, so no duplicate. Writes get `ADAPTER_WRITE_TIMEOUT_S` 5 s, write tools 15 s.
+  2. **The model proposed the same fix 3x in one turn → 3 cards.** Decision 46: an identical pending proposal returns the same confirmation_id.
+  3. **Spoken read-back ≠ proposal** (B3): the guard's read-back was "Move the Wi-Fi of SVC-88112 to 2.4 GHz channel 1", but the model said "…5 GHz band-க்கு மாத்தலாம்". The engineer's "ok" committed 2.4 GHz ch 1 (RA-0002, post_check ok). The guard cannot check speech; flagged for a prompt decision (see below).
+  4. "hmm, wait" after a proposal → no confirm_action, no write ✓.
+- Key decisions + why: decisions 45 and 46. Read-back templates are deterministic data in `guard.py` (not LLM prompts); the UI note is a prompt file (CLAUDE.md §7).
+- Changed vs previous version: new runtime prompt file `prompts/ui_decision_note_v1.md` (relay → model after a tap). `live_system_v4` unchanged. Contracts: data-models §2 (cancelled, expired, unknown, not_found and failed confirm outcomes), §3 (`AdapterError.uncertain`, write timeout), §4 step 6 (unknown outcome); api.md (`ui_decision`, `action_update`, write timeouts); new config `WRITE_TOOL_TIMEOUT_S`, `ADAPTER_WRITE_TIMEOUT_S` in Settings, `.env.example` and CLAUDE.md.
+- Measured effect:
+  - pytest 479 passed (+70 since T11 follow-up); ruff clean.
+  - Live: SR committed after "sari, podunga" (SR-20001; confirm 8.7 s from the laptop). Fix committed after "ok, pannunga" (RA-0002, post_check ok; confirm 6.3–10.7 s from the laptop, incl. the re-diagnose).
+  - Cloud Run in us-central1 should cut these sharply (T17 to measure).
+- Human review needed on:
+  - (1) **Read-back fidelity:** the model paraphrased the proposal's parameters wrongly. Options: a live_system_v5 line "say the read-back's action and values exactly; never change band/channel/priority/team", and/or make the T14 action card the primary confirmation surface.
+  - (2) `ws_cli` voice/typed confirmations only; a spoken "sari" via the mic path is untested live (input transcription timing vs the confirm call).
+  - (3) Unknown-outcome retry needs the engineer to say yes again; if the action expires first, nothing is retried (the backend may hold the record).

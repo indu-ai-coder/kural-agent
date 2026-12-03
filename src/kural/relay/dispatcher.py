@@ -1,8 +1,8 @@
 """ToolDispatcher (T11): route read tools, validate args, time out, never raise into Live.
 
 Result shapes follow contracts/data-models.md §2; errors use `{"error", "instruction"}` so the
-model can tell the engineer what happened. Write tools (propose_*/confirm_action) arrive in T12;
-until then they get a clear "not available yet" error.
+model can tell the engineer what happened. Write tools (propose_*/confirm_action) are handled
+only when a ConfirmationGuard is wired; otherwise they get a clear "not available yet" error.
 """
 
 from __future__ import annotations
@@ -63,10 +63,11 @@ class Dispatcher:
             return error("invalid_arguments", fields or None)
         log.info("tool call", extra={"fields": call_fields(name, parsed, ctx)})
         t0 = time.perf_counter()
+        budget = getattr(handler, "timeout_s", None) or self.timeout_s  # writes get longer
         try:
-            return await asyncio.wait_for(handler.run(parsed, ctx), self.timeout_s)
+            return await asyncio.wait_for(handler.run(parsed, ctx), budget)
         except TimeoutError:
-            return error("timeout", f"{name} > {self.timeout_s:.0f} s")
+            return error("timeout", f"{name} > {budget:.0f} s")
         except AdapterError as exc:
             code = {"not_found": "not_found", "validation": "invalid_arguments"}.get(
                 exc.code, "backend_unavailable"
@@ -104,8 +105,10 @@ def build_dispatcher(
     incidents: Any = None,
     incidents_max: int = 2,
     incidents_max_age_days: int = 90,
+    guard: Any = None,
+    write_timeout_s: float = 10.0,
 ) -> Dispatcher:
-    """The five read tools of T11 (get_service adds cabinet incidents, decision 41)."""
+    """The five read tools (T11) and, with a guard, the three write tools (T12)."""
     from kural.relay.tool_handlers.knowledge import KnowledgeHandler
     from kural.relay.tool_handlers.network import DiagnosticsHandler, ServiceHandler
     from kural.relay.tool_handlers.stock import OpenRequestsHandler, StockHandler
@@ -117,6 +120,24 @@ def build_dispatcher(
             DiagnosticsHandler(netops),
             StockHandler(stock, netops),
             OpenRequestsHandler(sr),
+            *_write_handlers(guard, write_timeout_s),
         ],
         timeout_s,
     )
+
+
+def _write_handlers(guard: Any, timeout_s: float) -> list[Any]:
+    """propose_* / confirm_action, only when a ConfirmationGuard is wired (CLAUDE.md §8)."""
+    if guard is None:
+        return []
+    from kural.relay.tool_handlers.actions import (
+        ConfirmActionHandler,
+        ProposeRemoteFixHandler,
+        ProposeServiceRequestHandler,
+    )
+
+    handlers = [ProposeServiceRequestHandler(guard), ProposeRemoteFixHandler(guard),
+                ConfirmActionHandler(guard)]  # fmt: skip
+    for h in handlers:
+        h.timeout_s = timeout_s
+    return handlers

@@ -24,7 +24,7 @@ def ops_mock_client(settings: Settings, http: httpx.AsyncClient | None = None) -
     url = settings.ops_mock_url.rstrip("/")
     http = http or httpx.AsyncClient(base_url=url, timeout=settings.adapter_timeout_s)
     token = None if is_local(url) else IdTokenProvider(url)
-    return OpsMockClient(http, token)
+    return OpsMockClient(http, token, write_timeout_s=settings.adapter_write_timeout_s)
 
 
 def _not_built(kind: str, backend: str) -> NotImplementedError:

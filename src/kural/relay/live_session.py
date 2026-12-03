@@ -146,6 +146,15 @@ class LiveSessionManager:
         await self._send_user_final()
         await self._queue.put(("text", text))
 
+    async def push_context(self, text: str) -> None:
+        """A relay note to the model (e.g. a screen tap's outcome): starts a turn, no transcript.
+
+        The turn's user transcript stays empty, so the note can never pass as a spoken yes.
+        """
+        await self._finish_turn_texts()
+        self._start_turn()
+        await self._queue.put(("text", text))
+
     def close(self) -> None:
         """The client is gone or asked to stop."""
         self.closed.set()

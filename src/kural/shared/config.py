@@ -52,7 +52,9 @@ class Settings(BaseSettings):
     ops_mock_url: str = "http://localhost:8081"
     ops_mock_public_url: str = "http://localhost:8081"
     adapter_timeout_s: float = 3.0
+    adapter_write_timeout_s: float = 5.0  # writes (SR create, remote fix): one retry, same key
     tool_timeout_s: float = 3.0
+    write_tool_timeout_s: float = 15.0  # propose_* / confirm_action (write + post-check)
     sheets_spreadsheet_id: str = ""
     sheets_sr_range: str = "ServiceRequests!A1:O"
     sheets_stock_range: str = "VanStock!A1:G"

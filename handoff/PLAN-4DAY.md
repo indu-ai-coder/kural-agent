@@ -1,6 +1,6 @@
 # 4-day build tracker (compressed plan)
 
-> Replaces the dates in `handoff/README.md`. **Re-dated 1 Dec:** Day 1 = Tue 1 Dec, submission at the end of Day 4 (**Fri 4 Dec**), no scope added back beyond the cuts below. Judges' shortlist feedback (1 Dec) is folded in as the "Feedback" rows.
+> Replaces the dates in `handoff/README.md`. **Re-dated 1 Dec:** Day 1 = Tue 1 Dec, submission at the end of Day 4. **Re-dated again 3 Dec:** Day 3 slipped (Thu 3 Dec went to retrieval polish and reviews), so Day 3 = **Fri 4 Dec** and Day 4 = **Sat 5 Dec**, submission end of Sat 5 Dec; scope unchanged. Judges' shortlist feedback (1 Dec) is folded in as the "Feedback" rows.
 > Tick a box when its acceptance criteria in `handoff/tasks/*.md` pass. **You** = human task, **CC** = Claude Code.
 
 ## Scope cuts to fit 4 days
@@ -47,26 +47,26 @@
 | [x] | T11 tool dispatcher (5 read tools) | CC | Acceptance on the typed S01 question + S10 with live_system_v4 (decision 40); the no-ID clip + typed "SVC-88107" is voice scenario V01; get_service adds cabinet incidents (decision 41) |
 | [ ] | **Feedback:** ask 2–3 colleagues to record the 8 voice-eval lines; record one set at a real roadside | You | 30 min; used in T22 |
 
-## Day 3 · Thu 3 Dec: actions, UI, cloud
+## Day 3 · Fri 4 Dec: actions, UI, cloud
 | ✓ | Task | Owner | Notes |
 |---|---|---|---|
-| [ ] | T12 confirmation guard + propose/confirm + post-check | CC | Tests first; safety-critical |
+| [x] | T12 confirmation guard + propose/confirm + post-check | CC | 70 new tests; live SR + fix committed via the guard; decisions 45 (write timeout = unknown, stay pending) and 46 (dedupe proposals). Open: spoken read-back fidelity (prompt decision) |
 | [ ] | T13 metrics + latency event | CC | Feedback: also log per session resolved (answer or fix with post_check ok) vs escalated (SR) as a first-time-fix proxy |
 | [ ] | T14 web audio core (mic, playback, barge-in flush) | CC | |
 | [ ] | T15 Firebase Auth sign-in | CC | Enable Google sign-in in Firebase console (You, 5 min) |
 | [ ] | T16 UI panels (follows slide 6 wireframe) | CC | |
 | [ ] | T17 deploy (relay, ops-mock, web) | CC + You | Approve IAM / console steps. **Relay on Cloud Run: request timeout 3600 s (long WebSockets) and session affinity on**; relay service account needs `roles/run.invoker` on ops-mock |
 | [ ] | T18 smoke test on cloud (S01 Raise, S02 Fix) | CC | |
-| [ ] | **CHECKPOINT (18:00):** hero flow works on cloud? | You | If not, Day 4 morning fixes it and T19 is skipped |
+| [ ] | **CHECKPOINT (Fri 4 Dec, 20:00):** hero flow works on cloud? | You | If not, Day 4 morning fixes it and T19 is skipped |
 
-## Day 4 · Fri 4 Dec: real backend, evidence, submit
+## Day 4 · Sat 5 Dec: real backend, evidence, submit
 | ✓ | Task | Owner | Notes |
 |---|---|---|---|
 | [ ] | Create "Kural Field Ops" Google Sheet, share with relay service account | You | 10 min |
 | [ ] | T19 Sheets ServiceRequestAdapter (only if checkpoint was green) | CC | |
 | [ ] | **Feedback:** `NETOPS_BACKEND=usp` adapter: TR-069/TR-369 (USP)-style parameter get/set against a device-management simulator; implements the `NetworkOpsAdapter` interface as of decision 32 (no further change) | CC | Only if the checkpoint was green; documents the path to live diagnostics |
 | [ ] | T21-lite timeouts + reconnect | CC | |
-| [ ] | T22 eval: 8 voice scenarios × quiet/noisy + judge | CC | You spot-check ~20% of judge scores (20 min). `data/eval/voice_scenarios.yaml` started with V01 (two-turn: no-ID clip, then typed ID; a turn may be `text`) |
+| [ ] | T22 eval: 8 voice scenarios × quiet/noisy + judge | CC | Before the final report: re-run T07 once on the final corpus (decision 44). You spot-check ~20% of judge scores (20 min). `data/eval/voice_scenarios.yaml` started with V01 (two-turn: no-ID clip, then typed ID; a turn may be `text`) |
 | [ ] | **Feedback:** timed task study: 3–5 people solve 3 scenario faults by manual document search vs with Kural (time to correct fix, correct or not) | You + CC | 1–2 h; results in `docs/eval-report.md` as a first-time-fix proxy, clearly labelled |
 | [ ] | Record 4–6 eval clips with noise (`scripts/mix_noise.ps1`) | You | 20 min |
 | [ ] | T24 docs from measured numbers (README, architecture, roi, eval-report) | CC | |

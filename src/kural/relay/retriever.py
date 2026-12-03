@@ -312,6 +312,13 @@ class FirestoreServiceDirectory:
         self._lock = asyncio.Lock()
 
     async def lookup(self, service_id: str) -> ServiceRef | None:
+        return (await self._services()).get(service_id)
+
+    async def known_cabinet(self, cabinet_id: str) -> bool:
+        """A cabinet some service is on (the guard's domain check, data-models §4)."""
+        return any(ref.cabinet_id == cabinet_id for ref in (await self._services()).values())
+
+    async def _services(self) -> dict[str, ServiceRef]:
         async with self._lock:
             if self._cache is None:
                 snaps = await self.db.collection("services").get()
@@ -320,4 +327,4 @@ class FirestoreServiceDirectory:
                     for s in snaps
                     if (d := s.to_dict() or {})
                 }
-        return self._cache.get(service_id)
+        return self._cache

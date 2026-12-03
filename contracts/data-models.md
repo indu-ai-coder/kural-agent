@@ -67,8 +67,15 @@ Keep them small; every token adds latency.
  "post_check":{"flag":"ok","summary_en":"Wi-Fi on 5 GHz channel 36, 2 neighbours"}}
 // propose_* refused (validation or rate limit)
 {"status":"refused","reason":"rate_limited|validation","detail":"unknown service SVC-99999","instruction":"Tell the user briefly and ask how to proceed."}
-// confirm_action (refused by guard)
+// confirm_action (refused by guard; the action stays pending). reason: same_turn (voice yes in the
+// proposal's turn) | no_explicit_confirmation (no affirmation, or a negation heard) | already_decided
 {"status":"refused","reason":"no_explicit_confirmation","instruction":"Read the summary back again and ask for a clear yes."}
+// confirm_action: other outcomes (T12)
+{"status":"cancelled","instruction":"Tell the user it is cancelled."}
+{"status":"expired","instruction":"The confirmation expired; propose the action again if still needed."}
+{"status":"unknown","reason":"outcome_unknown","instruction":"The system did not confirm in time. Ask for a yes again: it retries the same request, so nothing is duplicated. Don't say it was done."}   // timeout/5xx: still pending (decision 45)
+{"error":"not_found","instruction":"That confirmation is not known; propose the action again if needed."}   // unknown ID or another session's
+{"error":"backend_unavailable","instruction":"Apologise briefly; the change was not confirmed. Offer to try again."}   // adapter write failed → stored status failed
 // any tool error
 {"error":"backend_unavailable","instruction":"Apologise briefly; the request is saved, offer to retry."}
 ```
@@ -94,7 +101,7 @@ def get_service_request_adapter(settings) -> ServiceRequestAdapter   # by SR_BAC
 def get_stock_adapter(settings) -> StockAdapter                      # by STOCK_BACKEND
 def get_network_ops_adapter(settings) -> NetworkOpsAdapter           # by NETOPS_BACKEND (mock only)
 ```
-Errors: raise `AdapterError(code: Literal["not_found","conflict","validation","unavailable"], message)`. The same contract test suite (`tests/adapters/contract.py`) runs against every implementation of an interface.
+Errors: raise `AdapterError(code: Literal["not_found","conflict","validation","unavailable"], message, uncertain: bool = False)`. `uncertain=True` when the backend may still have applied the request (a timeout, a dropped connection, a 5xx); every write implementation must set it in those cases (decision 45). Write calls carry `idempotency_key` and use `ADAPTER_WRITE_TIMEOUT_S`; one retry reuses the same key. The same contract test suite (`tests/adapters/contract.py`) runs against every implementation of an interface.
 
 **Write methods** are `ServiceRequestAdapter.create` and `NetworkOpsAdapter.execute`. They are called **only** from `guard.confirm` (CLAUDE.md §8 rule 1). `get_service` and `diagnose` are reads.
 
@@ -129,7 +136,8 @@ Errors: raise `AdapterError(code: Literal["not_found","conflict","validation","u
 **Turn and transcript rules:** a user turn starts with the first input transcription after a `turn_complete`, **or** with a typed `text` message. `latest_user_transcript` = the final input transcription of the current turn, or the typed text.
 4. Re-validate the payload, then call the adapter with `idempotency_key = confirmation_id`: `ServiceRequestAdapter.create` for `create_service_request`, `NetworkOpsAdapter.execute` for `remote_fix`.
 5. **Remote fix only:** right after a successful `execute`, call `NetworkOpsAdapter.diagnose(service_id, scope)` (scope from the action: wifi actions → `wifi`, ONT actions → `line`, DTH → `dth`) and store the result as `post_check`. This is deterministic verification in code; the model only reports it.
-6. Set status `committed` (with external_id, url, backend, post_check) or `failed`; increment `writes_committed` **only on committed**; emit `action_update`.
+6. Set status `committed` (with external_id, url, backend, post_check) or `failed` (a definite error: `AdapterError` with `uncertain=False`, e.g. 4xx, or the backend reports the action failed); increment `writes_committed` **only on committed**; emit `action_update`.
+   - **Outcome unknown** (decision 45): an `AdapterError` with `uncertain=True`, or a timeout. The backend may have done it, so the status **stays `pending`**, `expires_at` restarts (now + TTL), outcome `unknown` (reason `outcome_unknown`), and `action_update(status="pending", reason="outcome_unknown")` is emitted. The next confirmation (same rules: later turn + yes, or a UI tap) retries with the **same** `confirmation_id` as the idempotency key, so the backend returns what it already made. Not a refusal, not a committed write.
 - `decision == "cancel"` → status `cancelled` (no transcript check needed).
 - Any failed check → **stored status unchanged** (still `pending`), `refusals += 1`, outcome `refused` with a reason, emit `action_update(status="refused")` (an event, not a stored status). The model is told to read back again.
 - `propose` refusals return the propose-refused shape in §2 and store nothing.

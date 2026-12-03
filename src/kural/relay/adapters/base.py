@@ -28,10 +28,13 @@ AdapterErrorCode = Literal["not_found", "conflict", "validation", "unavailable"]
 class AdapterError(Exception):
     """Backend failure mapped to a small, backend-independent set of codes."""
 
-    def __init__(self, code: AdapterErrorCode, message: str) -> None:
+    def __init__(self, code: AdapterErrorCode, message: str, uncertain: bool = False) -> None:
         super().__init__(f"{code}: {message}")
         self.code: AdapterErrorCode = code
         self.message = message
+        # True when the backend may still have applied the request (a timeout, a dropped
+        # connection, a 5xx): for a write the outcome is unknown, not failed (decision 45).
+        self.uncertain = uncertain
 
 
 @runtime_checkable

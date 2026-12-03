@@ -26,8 +26,11 @@ def get_deps() -> RelayDeps:
     )
     from kural.relay.auth import FirebaseVerifier
     from kural.relay.dispatcher import build_dispatcher
+    from kural.relay.guard import ConfirmationGuard
     from kural.relay.incidents import FirestoreIncidentIndex
     from kural.relay.live_session import live_config_builder
+    from kural.relay.pending_store import FirestorePendingStore
+    from kural.relay.retriever import FirestoreServiceDirectory
     from kural.relay.session_store import FirestoreSessionStore
     from kural.relay.tools import load_declarations
     from kural.shared.config import get_settings
@@ -43,6 +46,13 @@ def get_deps() -> RelayDeps:
     client = genai.Client(
         vertexai=True, project=s.google_cloud_project, location=s.google_cloud_location
     )
+    sr, stock = get_service_request_adapter(s), get_stock_adapter(s)
+    netops = get_network_ops_adapter(s)
+    directory = FirestoreServiceDirectory(db)  # cached `services`: retriever + guard cabinets
+    guard = ConfirmationGuard(
+        store=FirestorePendingStore(db), sr=sr, netops=netops, stock=stock, cabinets=directory,
+        ttl_s=s.pending_action_ttl_s, max_writes=s.max_writes_per_session,
+    )  # fmt: skip
     return RelayDeps(
         settings=s,
         verifier=FirebaseVerifier(s),
@@ -50,19 +60,22 @@ def get_deps() -> RelayDeps:
         connect=lambda model, config: client.aio.live.connect(model=model, config=config),
         build_config=live_config_builder(s, load_declarations(s)),
         dispatcher=build_dispatcher(
-            build_retriever(s, db),
-            get_service_request_adapter(s),
-            get_stock_adapter(s),
-            get_network_ops_adapter(s),
+            build_retriever(s, db, directory),
+            sr,
+            stock,
+            netops,
             s.tool_timeout_s,
             incidents=incidents,
             incidents_max=s.related_incidents_max,
             incidents_max_age_days=s.related_incidents_max_age_days,
-        ),
+            guard=guard,
+            write_timeout_s=s.write_tool_timeout_s,
+        ),  # fmt: skip
+        guard=guard,
     )
 
 
-def build_retriever(s, db):  # noqa: ANN001, ANN201
+def build_retriever(s, db, directory=None):  # noqa: ANN001, ANN201
     """T06 retriever on Firestore + query embeddings (options from config)."""
     from kural.relay.embedder import GeminiQueryEmbedder
     from kural.relay.retriever import (
@@ -78,7 +91,7 @@ def build_retriever(s, db):  # noqa: ANN001, ANN201
     )  # fmt: skip
     options = RetrieverOptions(top_k=s.retrieval_top_k, min_score=s.retrieval_min_score)
     store = FirestoreVectorStore(db, timeout_s=s.retrieval_timeout_s)
-    return Retriever(embedder, store, FirestoreServiceDirectory(db), options)
+    return Retriever(embedder, store, directory or FirestoreServiceDirectory(db), options)
 
 
 @app.get("/healthz")

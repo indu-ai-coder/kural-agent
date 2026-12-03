@@ -85,9 +85,15 @@ def _detail(resp: httpx.Response) -> str:
 class OpsMockClient:
     """Shared HTTP plumbing: auth header, timeout, one retry, error mapping."""
 
-    def __init__(self, http: httpx.AsyncClient, token: TokenProvider | None = None) -> None:
+    def __init__(
+        self,
+        http: httpx.AsyncClient,
+        token: TokenProvider | None = None,
+        write_timeout_s: float | None = None,
+    ) -> None:
         self.http = http
         self.token = token
+        self.write_timeout_s = write_timeout_s  # calls with an Idempotency-Key are writes
 
     async def call(
         self,
@@ -106,15 +112,17 @@ class OpsMockClient:
             headers["Authorization"] = f"Bearer {await self.token()}"
         params = {k: v for k, v in (params or {}).items() if v is not None}
         resp: httpx.Response | None = None
+        timeout = self.write_timeout_s if idempotency_key and self.write_timeout_s else None
+        extra = {"timeout": timeout} if timeout else {}
         for attempt in (1, 2):
             try:
                 resp = await self.http.request(
-                    method, path, params=params, json=json, headers=headers
+                    method, path, params=params, json=json, headers=headers, **extra
                 )
             except httpx.TransportError as exc:  # timeouts and connection errors
                 if attempt == 2:
                     raise AdapterError(
-                        "unavailable", f"{method} {path}: {type(exc).__name__}"
+                        "unavailable", f"{method} {path}: {type(exc).__name__}", uncertain=True
                     ) from exc
                 continue
             if resp.status_code < 500 or attempt == 2:
@@ -122,7 +130,11 @@ class OpsMockClient:
         assert resp is not None
         if resp.is_success:
             return resp.json()
-        raise AdapterError(_code_for(resp.status_code), f"{resp.status_code} {_detail(resp)}")
+        raise AdapterError(
+            _code_for(resp.status_code),
+            f"{resp.status_code} {_detail(resp)}",
+            uncertain=resp.status_code >= 500,
+        )
 
 
 def _seg(value: str) -> str:

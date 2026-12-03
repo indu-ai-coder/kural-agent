@@ -230,3 +230,53 @@ def test_no_origin_is_allowed_but_still_needs_a_valid_token(relay):
         with pytest.raises(WebSocketDisconnect) as closed:
             ws.receive_json()
     assert closed.value.code == 4401 and connect.configs == []
+
+
+def test_ui_tap_goes_through_the_guard_and_the_model_hears_the_outcome():
+    """T12: model proposes → action card → tap Confirm (ui_decision) → committed → model note."""
+    from kural.relay.dispatcher import build_dispatcher
+    from kural.relay.guard import ConfirmationGuard
+    from kural.relay.pending_store import MemoryPendingStore
+    from tests.relay.test_guard import SR_ARGS, FakeCabinets, FakeNetops, FakeSR, FakeStock, Log
+
+    log = Log()
+    sr, netops = FakeSR(log), FakeNetops(log)
+    guard = ConfirmationGuard(
+        store=MemoryPendingStore(), sr=sr, netops=netops, stock=FakeStock(),
+        cabinets=FakeCabinets(), ttl_s=120, max_writes=5,
+    )  # fmt: skip
+    live = FakeLiveSession([
+        WaitFor(lambda s: s.sent_text == ["SR podunga"]),
+        tool_call("propose_service_request", "fc-1", **SR_ARGS),
+        WaitFor(lambda s: len(s.tool_responses) == 1), audio(), turn_complete(),
+        WaitFor(lambda s: len(s.sent_text) == 2), audio(), turn_complete(),
+    ])  # fmt: skip
+    app.state.deps = RelayDeps(
+        settings=Settings(_env_file=None, allowed_origins=ORIGIN, live_model_id="m"),
+        verifier=FakeVerifier(), store=MemorySessionStore(), connect=FakeConnect(live),
+        build_config=lambda h: types.LiveConnectConfig(),
+        dispatcher=build_dispatcher(None, sr, FakeStock(), netops, timeout_s=2, guard=guard),
+        guard=guard,
+    )  # fmt: skip
+    try:
+        with TestClient(app).websocket_connect("/ws") as ws:
+            ws.send_text(START)
+            ws.receive_json()
+            ws.send_text(json.dumps({"type": "text", "text": "SR podunga"}))
+            first = receive_until(ws, "turn_complete")
+            card = next(e for e in first if e["type"] == "action_update")
+            assert card["status"] == "pending" and "fibre" in card["readback_text"]
+            tap = {"type": "ui_decision", "confirmation_id": card["confirmation_id"],
+                   "decision": "confirm"}  # fmt: skip
+            ws.send_text(json.dumps(tap))
+            second = receive_until(ws, "turn_complete")
+            assert close_cleanly(ws) == 4000
+    finally:
+        del app.state.deps
+    done = next(e for e in second if e["type"] == "action_update")
+    assert done["status"] == "committed" and done["external_id"] == "SR-20418"
+    assert [c[0] for c in log.calls] == ["create"]  # one write, via the guard
+    note = live.sent_text[1]
+    assert note.startswith("(Screen action, not spoken.)") and "committed" in note
+    assert "SR-20418" in note and card["confirmation_id"] in note
+    assert not any(e["type"] == "transcript" and e["role"] == "user" for e in second)
