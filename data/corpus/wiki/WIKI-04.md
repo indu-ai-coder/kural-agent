@@ -7,7 +7,7 @@ service_tags: [dth]
 cabinet_ids: []
 uri: "kb://wiki/WIKI-04"
 scenario_ids: [S05]
-reviewed_by: ""
+reviewed_by: "Indu"
 ---
 ### Hardware Swap Process
 
@@ -16,6 +16,7 @@ When an HD set-top box or 4K set-top box is confirmed faulty, field teams must f
 * Hardware replace pannanum na, exact fault isolation steps ticket la update pannunga.
 * Always verify that the issue is isolated to the box itself and not the external setup.
 * STB replacement goes to the CPE team; P2 if the customer has no TV at all. Idhu romba mukkiyam, delay panna escalations adhigam aagum.
+* "No TV at all" means the customer's DTH service is fully down: the TV set itself works, but no channel plays (blank screen or an error such as E-16 or E-48 on every channel). Some channels work aana picture break aagudhu na, adhu degraded service: P3. TV set-e on aagala na (customer's own appliance), adhu namma service illa, SR venaam.
 * Box swap pandrappo, old box serial number system la un-map pannanum, appo dhan new box map panna mudiyum.
 
 ### CPE Team Handoff
@@ -33,4 +34,4 @@ When an HD set-top box or 4K set-top box is confirmed faulty, field teams must f
 
 * Provide clear notes in the system. "Box not working" nu podama, exact symptom mention pannunga.
 * Customer kitta swap process pathi clear aaga explain pannunga.
-* If multiple TVs are in the house and only one is down, assess the priority accordingly, but always follow the standard SLA guidelines.
+* If multiple TVs are in the house and only one is down while another connection still plays channels, the customer still has service: treat it as degraded (P3), following the standard SLA guidelines.

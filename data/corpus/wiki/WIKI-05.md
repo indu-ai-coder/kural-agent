@@ -7,7 +7,7 @@ service_tags: [dth]
 cabinet_ids: []
 uri: "kb://wiki/WIKI-05"
 scenario_ids: [S09]
-reviewed_by: ""
+reviewed_by: "Indu"
 ---
 ### 1. Crew Allocation & Height Safety
 * Always assess the mounting location of the antenna before starting the alignment job. Mela work pannum pothu safety romba mukkiyam.
