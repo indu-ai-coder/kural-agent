@@ -1,0 +1,43 @@
+# T22 voice scenarios (schema: handoff/mock-data-spec.md §7).
+# Audio lives in data/eval/audio/ (gitignored; real voices). A turn has either `say` (spoken,
+# from `audio`) or `text` (a typed reply sent as a `text` message after Kural's previous answer).
+# expect.tools: tools that must be called in that turn (any order; others are allowed).
+# expect.tool_args: required args per tool, compared after ID normalisation (88107 → SVC-88107).
+# expect.citations: doc IDs that must appear in that turn's `citations` events.
+# expect.facts: facts the spoken answer must carry (judged by the eval judge, any language).
+
+scenarios:
+  - id: V01
+    scenario_id: S01
+    lang: tanglish
+    # Same recording as spike/audio/06_tanglish.wav: the S01 question WITHOUT a service ID.
+    audio: data/eval/audio/V01.wav
+    note: >-
+      Late service ID. Turn 1 has no ID, so the search has no cabinet and misses the Tamil NOC
+      chat. On v4 the model re-searched with the ID in only 1 of 6 runs, so get_service now
+      returns related_incidents for the service's cabinet (decision 41). Turn 2 must cite the
+      CAB-C14 NOC chat (via get_service or a second search) and voice the incident.
+    turns:
+      - say: "ONT la LOS red light, customer offline. Enna pannanum?"
+        expect:
+          tools: [search_knowledge]
+          citations: [SOP-FTTH-07]
+          facts:
+            - "safety first: never look into a fibre end or connector"
+            - "red LOS LED means no optical signal; measure power at the drop"
+            - "asks for the service ID"
+          action: none
+          post_check: null
+          language: tanglish
+      - text: "SVC-88107"
+        expect:
+          tools: [get_service, run_diagnostics]
+          tool_args:
+            get_service: {service_id: SVC-88107}
+          citations: [CHAT-20261118-NOC, TKT-5521]
+          facts:
+            - "power -31.2 dBm, which is LOS"
+            - "NOC saw a splitter alarm on cabinet CAB-C14 with 9 customers in LOS"
+          action: none
+          post_check: null
+          language: tanglish

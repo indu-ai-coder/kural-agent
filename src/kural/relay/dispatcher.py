@@ -61,6 +61,7 @@ class Dispatcher:
         except ValidationError as exc:
             fields = ", ".join(str(e["loc"][0]) for e in exc.errors() if e["loc"])
             return error("invalid_arguments", fields or None)
+        log.info("tool call", extra={"fields": call_fields(name, parsed, ctx)})
         t0 = time.perf_counter()
         try:
             return await asyncio.wait_for(handler.run(parsed, ctx), self.timeout_s)
@@ -78,10 +79,32 @@ class Dispatcher:
             ctx.tool_ms[name] = round((time.perf_counter() - t0) * 1000, 1)
 
 
+def call_fields(name: str, args: BaseModel, ctx: TurnContext) -> dict[str, Any]:
+    """Log fields for one call: IDs and arg names only, never query text (it echoes speech)."""
+    from kural.relay.tool_handlers.ids import cabinet_id, service_id
+
+    raw = args.model_dump(exclude_none=True)
+    fields: dict[str, Any] = {
+        "session_id": ctx.session_id, "turn": ctx.turn, "hop": "tool", "tool": name,
+        "arg_names": sorted(raw),
+    }  # fmt: skip
+    if "service_id" in raw:
+        fields["service_id"] = service_id(raw["service_id"])
+    if "cabinet_id" in raw:
+        fields["cabinet_id"] = cabinet_id(raw["cabinet_id"])
+    return fields
+
+
 def build_dispatcher(
-    retriever: Any, sr: Any, stock: Any, netops: Any, timeout_s: float
+    retriever: Any,
+    sr: Any,
+    stock: Any,
+    netops: Any,
+    timeout_s: float,
+    incidents: Any = None,
+    incidents_max: int = 2,
 ) -> Dispatcher:
-    """The five read tools of T11."""
+    """The five read tools of T11 (get_service adds cabinet incidents, decision 41)."""
     from kural.relay.tool_handlers.knowledge import KnowledgeHandler
     from kural.relay.tool_handlers.network import DiagnosticsHandler, ServiceHandler
     from kural.relay.tool_handlers.stock import OpenRequestsHandler, StockHandler
@@ -89,7 +112,7 @@ def build_dispatcher(
     return Dispatcher(
         [
             KnowledgeHandler(retriever),
-            ServiceHandler(netops),
+            ServiceHandler(netops, incidents, incidents_max),
             DiagnosticsHandler(netops),
             StockHandler(stock, netops),
             OpenRequestsHandler(sr),

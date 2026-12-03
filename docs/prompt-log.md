@@ -484,3 +484,25 @@ How prompts evolved: runtime prompts (`/prompts`) and Claude Code task prompts (
 
   No regression on fillers, script or latency (single runs; latency differences are within run-to-run variance). pytest 380 passed; ruff clean.
 - Human review needed on: (1) re-record the S01 hero clip with "SVC-88107" at the start, as in the scenario sample, then re-run `scripts/ws_cli.py`. (2) The "combine sources" behaviour is 1 of 2 on the typed S01, so voice evaluation (T22) should count how often the local incident is voiced. (3) Set `PROMPT_LIVE_SYSTEM=live_system_v4` in your local `.env` (it still says v3, and env values win over the default).
+
+### 2026-12-03 15:05 IST · T11 follow-up · V01 late-ID scenario; get_service returns cabinet incidents (decision 41)
+- Prompt given (excerpt): "Use the typed S01 question for T11 acceptance now. Also keep 06_tanglish.wav (no ID) as a two-turn test: clip, then the typed follow-up "SVC-88107", and check that v4 searches again and surfaces the CAB-C14 incident on the second turn. Add it to the T22 voice scenarios." Then, after the baseline failed, the human chose "get_service adds incidents (Recommended)".
+- What I (Claude Code) did:
+  - `data/eval/voice_scenarios.yaml` (new, T22 input) with **V01**: the no-ID clip (copied to `data/eval/audio/V01.wav`, gitignored), then a typed turn `SVC-88107`. Schema extension: a turn has `say` (spoken) or `text` (typed); `expect.tools` is a list; `expect.tool_args` / `expect.citations` added. `tests/eval/test_voice_scenarios.py` checks the file.
+  - Baseline on v4, 6 runs: re-search with the ID in **1/6**, and that search did not cite the NOC chat; the CAB-C14 incident voiced in **0/6**; run_diagnostics 4/6 (2 said "-31.2 dBm, LOS"); 1 run stalled after a Live link reconnect (no reply).
+  - Fix (decision 41): `src/kural/relay/incidents.py` loads chat/ticket chunks once into a cabinet → chunks map (one Firestore query; a shared load task, so a timeout only stops waiting; warmed when the relay builds its deps on the first WebSocket; refreshed every 10 min). `pick_incidents` picks chats, then tickets; within a type, docs naming the service first, then the newest; one chunk per doc. `get_service` adds `related_incidents` (≤ `RELATED_INCIDENTS_MAX`, default 2) and emits them as `citations`; a lookup failure only drops the extra. Contract: `tools.json` v2.1 (get_service description), `data-models.md §2`, `GetServiceResult.related_incidents`, `docs/api.md`, `.env.example`, CLAUDE.md env list.
+  - Found on the way: the relay and ops-mock never called `configure_logging()`, so no structured logs were emitted at all; both now do. The dispatcher logs each tool call (tool, turn, normalised service/cabinet ID, arg names; never the query text, which echoes speech). Smart App Control now also blocks `pytest.exe`; `uv run python -m pytest` works.
+- Key decisions + why: decision 41. A deterministic tag lookup in the relay instead of a prompt rule, because the prompt rule worked 1 in 6. No embedding, no LLM: it doesn't add a runtime LLM call or a second decision-maker; the model still decides what to say.
+- Changed vs previous version: `contracts/tools.json` 2.0.0 → 2.1.0, get_service description now mentions related_incidents and says to mention a fitting one in one short sentence after the safety line. No `/prompts` file changed (still live_system_v4).
+- Measured effect (gemini-3.8-live, live_system_v4, local relay, real Firestore, 6 runs each):
+
+  | V01 turn 2 (after "SVC-88107") | v4 baseline | + decision 41 |
+  |---|---|---|
+  | CAB-C14 NOC chat cited | 0/6 | **6/6** (via get_service) |
+  | CAB-C14 incident voiced ("NOC chat-la CAB-C14 splitter alarm, 9 customers LOS") | 0/6 | **6/6** |
+  | search_knowledge again with the service ID | 1/6 | 4/6 |
+  | run_diagnostics called | 4/6 | **0/6** ✗ |
+  | Stalled (no reply) | 1/6 | 0/6 |
+
+  Incident lookup from the laptop: cold load > 1.5 s (first call times out, the load finishes in the background), then 0 ms. get_service 0.9–2.8 s from the laptop. pytest 393 passed; ruff clean.
+- Human review needed on: (1) **run_diagnostics dropped to 0/6** on V01: the model now answers from the incident and skips the reading. Options: a get_service description line "then run_diagnostics", or accept it (the incident is the root cause). (2) In 3 runs the CLI sent "SVC-88107" after Kural's short acknowledgement, before its turn-1 answer; the T22 harness must wait for the answer after tools, not the first turn_complete. (3) TKT-5533's front matter has `cabinet_ids: []` but its text and chunk tags say CAB-C14 (corpus review).

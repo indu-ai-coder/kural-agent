@@ -41,7 +41,12 @@ Keep them small; every token adds latency.
   "snippet":"<= 120 words","safety_critical":true}], "note":"none relevant" /* only if empty */}
 // get_service
 {"service_id":"SVC-88107","service_type":"ftth","plan":"Fibre 300","area":"Velachery","cabinet_id":"CAB-C14",
- "devices":[{"device_id":"ONT-88107","kind":"ont","model":"GPON dual-band ONT"}],"open_requests":0}
+ "devices":[{"device_id":"ONT-88107","kind":"ont","model":"GPON dual-band ONT"}],"open_requests":0,
+ // relay-added (decision 41), omitted when empty: up to RELATED_INCIDENTS_MAX chats, then tickets,
+ // tagged with this cabinet (tickets naming this service first); same item shape as search_knowledge;
+ // also sent to the screen as a `citations` event
+ "related_incidents":[{"chunk_id":"CHAT-20261118-NOC#001","source_type":"chat","title":"...","lang":"ta",
+   "snippet":"<= 120 words","safety_critical":false}]}
 // run_diagnostics
 {"service_id":"SVC-88107","checked_at":"...","line":{"ont_status":"los","optical_rx_dbm":-31.2,"flag":"los"},
  "wifi":null,"dth":null,"summary_en":"No optical signal at the ONT (-31.2 dBm)"}

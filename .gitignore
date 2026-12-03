@@ -16,6 +16,7 @@ spike/audio/*.wav
 spike/audio/raw/
 eval/out/
 data/eval/audio/*.wav
+data/eval/audio/raw/
 !data/eval/audio/.gitkeep
 service-account*.json
 *.pem

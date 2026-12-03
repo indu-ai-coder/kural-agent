@@ -26,14 +26,20 @@ def get_deps() -> RelayDeps:
     )
     from kural.relay.auth import FirebaseVerifier
     from kural.relay.dispatcher import build_dispatcher
+    from kural.relay.incidents import FirestoreIncidentIndex
     from kural.relay.live_session import live_config_builder
     from kural.relay.session_store import FirestoreSessionStore
     from kural.relay.tools import load_declarations
     from kural.shared.config import get_settings
     from kural.shared.firestore import get_db
+    from kural.shared.logging import configure_logging
 
     s = get_settings()
+    configure_logging(s.log_level)  # JSON lines on stdout (Cloud Logging parses them)
     db = get_db()
+    # half the tool budget, so get_service still answers if this lookup is slow
+    incidents = FirestoreIncidentIndex(db, timeout_s=s.tool_timeout_s / 2)
+    incidents.warm()  # built inside the first WebSocket: load before the first get_service
     client = genai.Client(
         vertexai=True, project=s.google_cloud_project, location=s.google_cloud_location
     )
@@ -49,6 +55,8 @@ def get_deps() -> RelayDeps:
             get_stock_adapter(s),
             get_network_ops_adapter(s),
             s.tool_timeout_s,
+            incidents=incidents,
+            incidents_max=s.related_incidents_max,
         ),
     )
 

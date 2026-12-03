@@ -386,6 +386,8 @@ class GetServiceResult(Lenient):
     cabinet_id: str | None = None
     devices: list[Device]
     open_requests: int = 0
+    # relay-added (decision 41): chats/tickets tagged with this cabinet; omitted when empty
+    related_incidents: list[SearchResultItem] = Field(default_factory=list)
 
 
 ServiceInfo = GetServiceResult

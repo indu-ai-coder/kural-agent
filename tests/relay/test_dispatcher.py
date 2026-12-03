@@ -136,6 +136,19 @@ async def test_search_knowledge_shape_citations_and_timings(parts):
     assert ctx.retrieval["total_ms"] == 101.0 and "search_knowledge" in ctx.tool_ms
 
 
+async def test_each_call_logs_ids_and_arg_names_but_not_the_query(parts, caplog):
+    dispatcher, ctx, *_ = parts
+    caplog.set_level("INFO", logger="kural.relay.tools")
+    args = {"query_original": "ONT la LOS secret-words", "query_en": "x", "service_id": "88107"}
+    await dispatcher.handle("search_knowledge", args, ctx)
+    (rec,) = [r for r in caplog.records if r.msg == "tool call"]
+    assert rec.fields == {
+        "session_id": "s1", "turn": 3, "hop": "tool", "tool": "search_knowledge",
+        "arg_names": ["query_en", "query_original", "service_id"], "service_id": "SVC-88107",
+    }  # fmt: skip
+    assert "secret-words" not in caplog.text
+
+
 async def test_empty_retrieval_says_none_relevant_and_emits_nothing(parts):
     dispatcher, ctx, events, *_ = parts
     dispatcher.handlers["search_knowledge"].retriever = FakeRetriever(items=[])

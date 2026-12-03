@@ -44,7 +44,7 @@
 | [ ] | Write 20 gold queries (CC drafts, you correct) | You + CC | 30 min; drafts committed 2 Dec (c258bab), awaiting review |
 | [x] | T07 Recall@5 report (with and without `query_en`) | CC | On draft gold: adopted+en chunk 0.79 / doc 0.92 vs step 0 0.82 / 0.86; re-run after gold review |
 | [x] | T10 relay WebSocket + Live session | CC | Real gemini-3.8-live run OK; resumption on go_away + reconnect on 1006 (decision 38) |
-| [x] | T11 tool dispatcher (5 read tools) | CC | Acceptance on the typed S01 question + S10 with live_system_v4 (decision 40); re-check with a re-recorded S01 clip that includes the service ID |
+| [x] | T11 tool dispatcher (5 read tools) | CC | Acceptance on the typed S01 question + S10 with live_system_v4 (decision 40); the no-ID clip + typed "SVC-88107" is voice scenario V01; get_service adds cabinet incidents (decision 41) |
 | [ ] | **Feedback:** ask 2–3 colleagues to record the 8 voice-eval lines; record one set at a real roadside | You | 30 min; used in T22 |
 
 ## Day 3 · Thu 3 Dec: actions, UI, cloud
@@ -66,7 +66,7 @@
 | [ ] | T19 Sheets ServiceRequestAdapter (only if checkpoint was green) | CC | |
 | [ ] | **Feedback:** `NETOPS_BACKEND=usp` adapter: TR-069/TR-369 (USP)-style parameter get/set against a device-management simulator; implements the `NetworkOpsAdapter` interface as of decision 32 (no further change) | CC | Only if the checkpoint was green; documents the path to live diagnostics |
 | [ ] | T21-lite timeouts + reconnect | CC | |
-| [ ] | T22 eval: 8 voice scenarios × quiet/noisy + judge | CC | You spot-check ~20% of judge scores (20 min) |
+| [ ] | T22 eval: 8 voice scenarios × quiet/noisy + judge | CC | You spot-check ~20% of judge scores (20 min). `data/eval/voice_scenarios.yaml` started with V01 (two-turn: no-ID clip, then typed ID; a turn may be `text`) |
 | [ ] | **Feedback:** timed task study: 3–5 people solve 3 scenario faults by manual document search vs with Kural (time to correct fix, correct or not) | You + CC | 1–2 h; results in `docs/eval-report.md` as a first-time-fix proxy, clearly labelled |
 | [ ] | Record 4–6 eval clips with noise (`scripts/mix_noise.ps1`) | You | 20 min |
 | [ ] | T24 docs from measured numbers (README, architecture, roi, eval-report) | CC | |
