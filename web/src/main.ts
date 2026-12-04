@@ -92,7 +92,8 @@ async function startSession(page: Page, idToken: string): Promise<() => Promise<
   client = new RelayClient({
     url: RELAY_URL,
     player,
-    onSend: (msg) => logEvent(page, { client: JSON.stringify(msg) }), // never `start` (token)
+    onSend: (msg) => logEvent(page, { client: `sent ${JSON.stringify(msg)}` }), // never `start`
+    onDiagnostic: (line) => logEvent(page, { client: line }),
   });
   const relay = client;
   const vad = new EnergyVad();
@@ -114,8 +115,12 @@ async function startSession(page: Page, idToken: string): Promise<() => Promise<
       const samples = new Int16Array(frame);
       const ev = vad.push(samples, performance.now());
       if (ev?.type === "speech_start") relay.speechStarted(ev.t);
-      if (ev?.type === "speech_end") relay.speechEnded(ev.t);
-      if (ev) logEvent(page, { client: `vad ${ev.type} at ${Math.round(ev.t)} ms` });
+      if (ev?.type === "speech_end") relay.speechEnded(ev.t, ev.start);
+      if (ev?.type === "blip") {
+        logEvent(page, { client: `vad blip ignored (${Math.round(ev.t - ev.start)} ms)` });
+      } else if (ev) {
+        logEvent(page, { client: `vad ${ev.type} at ${Math.round(ev.t)} ms (local, not sent)` });
+      }
       if (relay.sendAudio(frame)) sent += 1; // silence too: the relay's turn detection needs it
       peakRms = Math.max(peakRms, rms(samples));
       if (sent % 10 === 0) {

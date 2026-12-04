@@ -39,6 +39,8 @@ export interface RelayClientOptions {
   now?: () => number;
   /** Sees every JSON message the client sends except `start` (which carries the token). */
   onSend?: (msg: Exclude<ClientMsg, { type: "start" }>) => void;
+  /** Client-side measurements for the event log (e.g. barge-in flush time). */
+  onDiagnostic?: (line: string) => void;
 }
 
 export class RelayClient {
@@ -128,9 +130,12 @@ export class RelayClient {
     this.speechStartMs = tClientMs;
   }
 
-  /** The client VAD saw speech end; the segment is judged when the reply starts. */
-  speechEnded(tClientMs: number): void {
-    this.segments.push({ start: this.speechStartMs ?? tClientMs, end: tClientMs });
+  /**
+   * The client VAD saw a real speech segment end (blips under VAD.MIN_SEGMENT_MS never get
+   * here); it is judged when the reply starts.
+   */
+  speechEnded(tClientMs: number, startMs?: number): void {
+    this.segments.push({ start: startMs ?? this.speechStartMs ?? tClientMs, end: tClientMs });
     this.speechStartMs = null;
     this.pendingTextAtMs = null;
   }
@@ -179,6 +184,7 @@ export class RelayClient {
   }
 
   private onMessage(data: unknown): void {
+    const receivedAt = this.now();
     if (data instanceof ArrayBuffer) {
       this.opts.player.enqueue(data, this.turnId);
       return;
@@ -197,6 +203,8 @@ export class RelayClient {
       this.resumeHandle = event.handle;
     } else if (event.type === "interrupted") {
       this.opts.player.interrupt(event.turn_id); // first, before any listener runs
+      const flushMs = round(this.now() - receivedAt);
+      this.opts.onDiagnostic?.(`barge-in: turn ${event.turn_id} playback flushed ${flushMs} ms after interrupted`);
     }
     for (const h of this.handlers.get(event.type) ?? []) h(event);
   }

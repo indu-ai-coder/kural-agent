@@ -768,3 +768,22 @@ How prompts evolved: runtime prompts (`/prompts`) and Claude Code task prompts (
   - (2) ~~Spoken service IDs are misheard~~ **Corrected by the human:** the wrong IDs were deliberate test inputs, not recognition errors. Turn 3 shows the not-found path working live: an unknown ID → `get_service`/`run_diagnostics` returned not_found → "That service ID was not found. Could you please repeat the ID again?" (no invented data).
   - (3) Turn 6 took 7.2 s with no tool call (Live thinking time); T22 should track it.
   - (4) Confirm by ear that barge-in cut the audio immediately (the event arrived; the flush is synchronous).
+
+### 2026-12-04 18:58 IST · T14 follow-up · VAD blips, one real vad_end per turn, barge-in timing (human review of the live log)
+- Prompt given (excerpt): "VAD noise: many 100–200 ms speech segments … each send vad_end, so TTFA is measured from a noise … Add a minimum speech length (about 250–300 ms) … Send only one vad_end per user turn: the end of the last real speech segment before the reply starts … Barge-in evidence: on `interrupted`, log one client line with the time from the event to the end of player.flush() … Note for T22 … Note for later …"
+- What I (Claude Code) did:
+  - `VAD.MIN_SEGMENT_MS = 250` in the constants block: a shorter segment produces a `blip` event (logged as "vad blip ignored (N ms)"), never `speech_end`.
+  - The client's single `vad_end` per turn is the end of the last real segment the relay transcribed (the transcript rule from 0b48235, now combined with the minimum length).
+  - On `interrupted`, the client logs `barge-in: turn N playback flushed X ms after interrupted`, measured from the event's arrival to the end of `player.interrupt()`.
+  - Local VAD lines in the event log now say "(local, not sent)", and sent messages start with "sent", so it is clear that only one `vad_end` per turn goes to the relay.
+  - Tests:
+    - VAD: a 200 ms blip vs a 300 ms segment.
+    - VAD + client end to end on the turn-4 pattern (2.6 s sentence, 3 s of tools, 180 ms cough): exactly one `vad_end` at the sentence end, TTFA 6400 ms.
+    - Barge-in flush time line.
+- Key decisions + why: decision 52 (250 ms: "Hello." measured 350 ms live, so short words still count).
+- Changed vs previous version: no prompt changed.
+- Measured effect: web lint, 40 tests and build pass; pytest unchanged (no backend change).
+- Notes (no change now):
+  - **For T22:** turn 6 had client TTFA 7151 ms but `relay_first_audio_ms` 93. `METRICS_SPEECH_PEAK` = 1000 probably counts background noise (mic about −41 dBFS in a quiet room) as speech; check it with a noisy mic, and consider preferring the client's `vad_end` on the relay.
+  - **For later (model/prompt behaviour):** in turn 4 Kural spoke the same answer twice, once after each set of tool calls (two `turn_complete`s with the same text). Log it; no change in T14.
+- Human review needed on: whether playback stopped at once on interruption (the hand check left this open); the new log line now shows the flush time.

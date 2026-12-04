@@ -42,6 +42,16 @@ describe("EnergyVad", () => {
     expect(events[0]?.t).toBe(10 * VAD.FRAME_MS); // the first speech frame spans 200–220 ms
   });
 
+  it("a segment shorter than MIN_SEGMENT_MS is a blip, not speech_end (T14 live: 83276→83456)", () => {
+    const vad = new EnergyVad();
+    const blipFrames = VAD.MIN_SEGMENT_MS / VAD.FRAME_MS - 3; // 200 ms of sound
+    const events = feed(vad, [...silence(10), ...speech(blipFrames), ...silence(40)]);
+    expect(events.map((e) => e.type)).toEqual(["speech_start", "blip"]);
+    const real = feed(new EnergyVad(), [...silence(10), ...speech(15), ...silence(40)]); // 300 ms
+    expect(real.map((e) => e.type)).toEqual(["speech_start", "speech_end"]);
+    expect(real[1]).toMatchObject({ start: 200, t: 500 });
+  });
+
   it("a pause shorter than the hangover does not end the utterance", () => {
     const vad = new EnergyVad();
     const pause = silence(VAD.HANGOVER_MS / VAD.FRAME_MS - 3);

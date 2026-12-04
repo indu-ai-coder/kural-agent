@@ -10,8 +10,13 @@ export const VAD = {
   MIN_SPEECH_RMS: 0.02,
   /** A frame is speech when its RMS is this many times the running noise floor. */
   NOISE_FACTOR: 3,
-  /** Speech must last this long before it counts (ignores clicks and taps). */
+  /** Speech must last this long before speech_start (ignores clicks and taps). */
   START_MS: 100,
+  /**
+   * A whole segment shorter than this is a blip (a cough, a click, noise while tools run),
+   * not the engineer's sentence: it never produces speech_end. "Hello." was 350 ms live.
+   */
+  MIN_SEGMENT_MS: 250,
   /** Silence this long after speech ends the utterance. */
   HANGOVER_MS: 500,
   /** How fast the noise floor follows non-speech frames (0..1). */
@@ -25,7 +30,10 @@ export const VAD = {
   INITIAL_NOISE_RMS: 0.005,
 } as const;
 
-export type VadEvent = { type: "speech_start"; t: number } | { type: "speech_end"; t: number };
+export type VadEvent =
+  | { type: "speech_start"; t: number }
+  | { type: "speech_end"; t: number; start: number }
+  | { type: "blip"; t: number; start: number };
 
 /** RMS of PCM16 samples, scaled to [0, 1]. */
 export function rms(samples: Int16Array): number {
@@ -41,6 +49,7 @@ export class EnergyVad {
   private speechRunMs = 0;
   private silenceRunMs = 0;
   private lastSpeechEnd = 0;
+  private segmentStart = 0;
 
   /** Feed one frame; `t` is performance.now() when it arrived (its end). */
   push(frame: Int16Array, t: number): VadEvent | null {
@@ -61,7 +70,8 @@ export class EnergyVad {
     this.speaking = true;
     this.silenceRunMs = 0;
     this.lastSpeechEnd = t;
-    return { type: "speech_start", t: t - this.speechRunMs };
+    this.segmentStart = t - this.speechRunMs;
+    return { type: "speech_start", t: this.segmentStart };
   }
 
   private whileSpeaking(isSpeech: boolean, t: number): VadEvent | null {
@@ -74,6 +84,8 @@ export class EnergyVad {
     if (this.silenceRunMs < VAD.HANGOVER_MS) return null;
     this.speaking = false;
     this.speechRunMs = 0;
-    return { type: "speech_end", t: this.lastSpeechEnd }; // when speech stopped, not now
+    const segment = { t: this.lastSpeechEnd, start: this.segmentStart }; // when speech stopped
+    if (segment.t - segment.start < VAD.MIN_SEGMENT_MS) return { type: "blip", ...segment };
+    return { type: "speech_end", ...segment };
   }
 }

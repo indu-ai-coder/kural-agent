@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { EnergyVad, VAD } from "./audio/vad";
 import type { RelayEvent } from "./protocol";
 import { type PlayerPort, RelayClient, type WebSocketLike } from "./ws";
 
@@ -153,6 +154,55 @@ describe("RelayClient", () => {
       { type: "vad_end", t_client_ms: 77_766 },
       { type: "playback_started", turn_id: 4, t_client_ms: 84_202, ttfa_ms: 6436 },
     ]);
+  });
+
+  it("VAD + client: one vad_end per turn, at the end of the sentence, not a blip during tools", () => {
+    const socket = new FakeSocket();
+    let clock = 0;
+    const client = new RelayClient({ url: "x", player: new FakePlayer(), createSocket: () => socket, now: () => clock });
+    client.connect("t");
+    socket.open();
+    socket.relay({ type: "ready", session_id: "s1" });
+    const vad = new EnergyVad();
+    const quiet = new Int16Array(320);
+    const loud = Int16Array.from({ length: 320 }, (_, i) => Math.round(0.2 * 0x7fff * Math.sin(i / 3)));
+    let t = 0;
+    const play = (frame: Int16Array, n: number) => {
+      for (let i = 0; i < n; i++) {
+        t += VAD.FRAME_MS;
+        const ev = vad.push(frame, t);
+        if (ev?.type === "speech_start") client.speechStarted(ev.t);
+        if (ev?.type === "speech_end") client.speechEnded(ev.t, ev.start);
+      }
+    };
+    play(quiet, 25); // 0.5 s room
+    play(loud, 130); // the sentence: 2.6 s, ends at 3100 ms
+    clock = 3100;
+    play(quiet, 150); // tools run for 3 s...
+    play(loud, 9); // ...a 180 ms cough (the turn-4 blip)
+    play(quiet, 60);
+    client.playbackStarted(4, 9500);
+    const sent = socket.json().slice(1);
+    expect(sent.filter((m) => m["type"] === "vad_end")).toEqual([{ type: "vad_end", t_client_ms: 3100 }]);
+    expect(sent.at(-1)).toEqual({ type: "playback_started", turn_id: 4, t_client_ms: 9500, ttfa_ms: 6400 });
+  });
+
+  it("logs how long the barge-in flush took after interrupted", () => {
+    const socket = new FakeSocket();
+    const lines: string[] = [];
+    let clock = 1000;
+    const slowPlayer: PlayerPort = { enqueue: () => undefined, interrupt: () => void (clock += 3) };
+    const client = new RelayClient({
+      url: "x",
+      player: slowPlayer,
+      createSocket: () => socket,
+      now: () => clock,
+      onDiagnostic: (line) => lines.push(line),
+    });
+    client.connect("t");
+    socket.open();
+    socket.relay({ type: "interrupted", turn_id: 2 });
+    expect(lines).toEqual(["barge-in: turn 2 playback flushed 3 ms after interrupted"]);
   });
 
   it("with no transcript to go by, the latest segment counts", () => {
