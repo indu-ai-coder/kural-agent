@@ -19,7 +19,7 @@ from fastapi import WebSocket, WebSocketDisconnect
 from pydantic import BaseModel, TypeAdapter, ValidationError
 
 from kural.relay.auth import AuthError, TokenVerifier, origin_allowed
-from kural.relay.guard import ConfirmationGuard
+from kural.relay.guard import ConfirmationGuard, outcome_text
 from kural.relay.live_session import BuildConfig, LiveConnect, LiveFatal, LiveSessionManager
 from kural.relay.session_store import SessionStore
 from kural.relay.tools import ToolDispatcher
@@ -206,8 +206,8 @@ async def _control(
         await manager.push_text(msg.text)
     elif isinstance(msg, (VadEndMsg, PlaybackStartedMsg)):
         pass  # client timings are merged into the latency event in T13
-    elif isinstance(msg, UiDecisionMsg):
-        await _ui_decision(msg, sink, manager, guard)
+    elif isinstance(msg, UiDecisionMsg):  # a slow write must not block reading audio
+        _background(_ui_decision(msg, sink, manager, guard))
     elif isinstance(msg, StartMsg):
         await sink.send_json(ErrorMsg(code="bad_message", message="already started"))
     return False
@@ -225,24 +225,24 @@ async def _ui_decision(
         session_id=manager.session_id, turn=manager.state.turn,
         confirmation_id=msg.confirmation_id, decision=msg.decision,
         latest_user_transcript=None, via="ui", emit=sink.send_json,
+        notify=manager.push_context,
     )  # fmt: skip
     note = prompts.load("ui_decision_note", 1).format(
         decision=msg.decision, confirmation_id=msg.confirmation_id,
         action_type=action.action_type if action else "an unknown action",
-        outcome=_outcome_text(outcome),
+        outcome=outcome_text(outcome),
     )  # fmt: skip
     await manager.push_context(note)
 
 
-def _outcome_text(outcome: dict) -> str:
-    """Short, model-readable outcome (status, ID, reason, post-check flag)."""
-    parts = [outcome.get("status") or outcome.get("error") or "unknown"]
-    for key in ("external_id", "reason"):
-        if outcome.get(key):
-            parts.append(f"{key} {outcome[key]}")
-    if (check := outcome.get("post_check")) is not None:
-        parts.append(f"post_check {check['flag']}: {check['summary_en']}")
-    return ", ".join(parts)
+_PENDING: set[asyncio.Task] = set()
+
+
+def _background(coro) -> None:  # noqa: ANN001
+    """Run a control action without blocking the reader; keep a reference until done."""
+    task = asyncio.ensure_future(coro)
+    _PENDING.add(task)
+    task.add_done_callback(_PENDING.discard)
 
 
 async def _close_upstream(ws, sink, deps, session_id, *, told_client: bool) -> None:  # noqa: ANN001

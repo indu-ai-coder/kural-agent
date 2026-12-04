@@ -52,6 +52,8 @@ def get_deps() -> RelayDeps:
     guard = ConfirmationGuard(
         store=FirestorePendingStore(db), sr=sr, netops=netops, stock=stock, cabinets=directory,
         ttl_s=s.pending_action_ttl_s, max_writes=s.max_writes_per_session,
+        answer_within_s=max(1.0, s.write_tool_timeout_s - 2),
+        recheck_every_s=s.write_recheck_s, recheck_attempts=s.write_rechecks,
     )  # fmt: skip
     return RelayDeps(
         settings=s,

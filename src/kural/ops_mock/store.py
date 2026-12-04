@@ -7,10 +7,12 @@ calls. IDs come from transaction counters in `mock_counters`; idempotent replays
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
 from datetime import UTC, datetime
 from typing import Any
 
+from google.api_core.exceptions import AlreadyExists
 from google.cloud.firestore import AsyncClient, AsyncTransaction, FieldFilter, async_transactional
 
 SERVICES = "services"
@@ -70,16 +72,49 @@ class OpsStore:
         ref = self.db.collection(COUNTERS).document(counter)
         return await _take_next(self.db.transaction(), ref, COUNTER_START[counter])
 
+    def _replay_doc(self, scope: str, key: str):  # noqa: ANN202
+        return self.db.collection(IDEMPOTENCY).document(idempotency_doc_id(scope, key))
+
+    async def claim_replay(self, scope: str, key: str) -> bool:
+        """Atomically reserve an idempotency key; False if another request holds or used it.
+
+        Check-then-act lost a race: a client retry arriving while the first request was still
+        running (6-8 s from a laptop) created a second record. `create()` fails if the
+        document exists, so exactly one request per key does the work.
+        """
+        try:
+            await self._replay_doc(scope, key).create(
+                {"scope": scope, "status": "in_progress", "created_at": datetime.now(UTC)}
+            )
+        except AlreadyExists:
+            return False
+        return True
+
+    async def release_replay(self, scope: str, key: str) -> None:
+        """Drop a claim whose request failed, so a retry with the same key can run."""
+        await self._replay_doc(scope, key).delete()
+
     async def get_replay(self, scope: str, key: str) -> dict[str, Any] | None:
-        """Stored response for an idempotency key, or None."""
-        doc = self.db.collection(IDEMPOTENCY).document(idempotency_doc_id(scope, key))
-        snap = await doc.get()
-        return snap.get("response_json") if snap.exists else None
+        """Stored response for an idempotency key, or None (unknown or still in progress)."""
+        snap = await self._replay_doc(scope, key).get()
+        return (snap.to_dict() or {}).get("response_json") if snap.exists else None
+
+    async def wait_replay(self, scope: str, key: str, wait_s: float) -> dict[str, Any] | None:
+        """The response of the request holding the key, polled until it lands or `wait_s`."""
+        deadline = asyncio.get_running_loop().time() + wait_s
+        while True:
+            if (found := await self.get_replay(scope, key)) is not None:
+                return found
+            if asyncio.get_running_loop().time() >= deadline:
+                return None
+            await asyncio.sleep(0.2)
 
     async def put_replay(self, scope: str, key: str, response: dict[str, Any]) -> None:
-        """Remember the response sent for an idempotency key."""
-        doc = self.db.collection(IDEMPOTENCY).document(idempotency_doc_id(scope, key))
-        await doc.set({"scope": scope, "response_json": response, "created_at": datetime.now(UTC)})
+        """Remember the response sent for an idempotency key (completes the claim)."""
+        await self._replay_doc(scope, key).set(
+            {"scope": scope, "status": "done", "response_json": response,
+             "created_at": datetime.now(UTC)}
+        )  # fmt: skip
 
     async def save_service_request(self, sr: dict[str, Any], idempotency_key: str) -> None:
         """Store a new service request."""

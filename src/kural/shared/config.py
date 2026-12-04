@@ -53,8 +53,11 @@ class Settings(BaseSettings):
     ops_mock_public_url: str = "http://localhost:8081"
     adapter_timeout_s: float = 3.0
     adapter_write_timeout_s: float = 5.0  # writes (SR create, remote fix): one retry, same key
+    idempotency_wait_s: float = 10.0  # ops-mock: a same-key request waits this long for the first
     tool_timeout_s: float = 3.0
     write_tool_timeout_s: float = 15.0  # propose_* / confirm_action (write + post-check)
+    write_recheck_s: float = 10.0  # after two uncertain writes, re-check (same key) this often
+    write_rechecks: int = 3  # ... this many times before asking the engineer (decision 47)
     sheets_spreadsheet_id: str = ""
     sheets_sr_range: str = "ServiceRequests!A1:O"
     sheets_stock_range: str = "VanStock!A1:G"

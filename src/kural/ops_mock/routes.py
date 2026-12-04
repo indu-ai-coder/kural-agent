@@ -89,10 +89,18 @@ async def run_action(
     rules: Rules,
 ) -> RemoteAction:
     """Run a remote fix; mutates mock_line_state so a following diagnostics call shows it."""
+
+    async def work() -> RemoteAction:
+        return await _run_action(service_id, body, idempotency_key, store, rules)
+
     scope = f"actions:{service_id}"
-    if (replay := await store.get_replay(scope, idempotency_key)) is not None:
-        response.status_code = 200
-        return RemoteAction.model_validate(replay)
+    return RemoteAction.model_validate(await _once(store, scope, idempotency_key, response, work))
+
+
+async def _run_action(
+    service_id: str, body: RemoteActionCreate, idempotency_key: str, store: OpsStore,
+    rules: DiagRules,
+) -> RemoteAction:  # fmt: skip
     svc = await _service_or_404(store, service_id)
     if error := remote_action_error(svc["service_type"], body.action, body.params):
         raise HTTPException(422, error)
@@ -108,8 +116,32 @@ async def run_action(
     )
     await store.put_line_state(service_id, after)
     await store.save_remote_action(action.model_dump(), idempotency_key, before, after)
-    await store.put_replay(scope, idempotency_key, action.model_dump(mode="json"))
     return action
+
+
+async def _once(store: OpsStore, scope: str, key: str, response: Response, work) -> dict:  # noqa: ANN001
+    """Run `work` once per Idempotency-Key, even when retries arrive while it is running.
+
+    The first request claims the key and stores its response; a concurrent or later request
+    with the same key waits for that response and gets it with 200. If the first one fails,
+    the claim is released so a retry can run. Still running after IDEMPOTENCY_WAIT_S → 503
+    (the caller treats it as "outcome unknown" and retries with the same key).
+    """
+    if not await store.claim_replay(scope, key):
+        replay = await store.wait_replay(scope, key, get_settings().idempotency_wait_s)
+        if replay is None:
+            raise HTTPException(503, "a request with this Idempotency-Key is still in progress",
+                                headers={"Retry-After": "2"})  # fmt: skip
+        response.status_code = 200
+        return replay
+    try:
+        result = await work()
+    except BaseException:
+        await store.release_replay(scope, key)
+        raise
+    body = result.model_dump(mode="json")
+    await store.put_replay(scope, key, body)
+    return body
 
 
 @router.get("/van-stock")
@@ -141,9 +173,18 @@ async def create_service_request(
     body: ServiceRequestCreate, idempotency_key: IdempotencyKey, response: Response, store: Store
 ) -> ServiceRequest:
     """Create an SR (SR-20001…); the same Idempotency-Key returns the first SR with 200."""
-    if (replay := await store.get_replay("service-requests", idempotency_key)) is not None:
-        response.status_code = 200
-        return ServiceRequest.model_validate(replay)
+
+    async def work() -> ServiceRequest:
+        return await _create_sr(body, idempotency_key, store)
+
+    return ServiceRequest.model_validate(
+        await _once(store, "service-requests", idempotency_key, response, work)
+    )
+
+
+async def _create_sr(
+    body: ServiceRequestCreate, idempotency_key: str, store: OpsStore
+) -> ServiceRequest:
     cabinet_id = await _validate_target(store, body)
     sr_id = f"SR-{await store.next_id('service_requests')}"
     base = get_settings().ops_mock_public_url.rstrip("/")
@@ -156,7 +197,6 @@ async def create_service_request(
         url=f"{base}/ui/service-requests/{sr_id}",
     )
     await store.save_service_request(sr.model_dump(), idempotency_key)
-    await store.put_replay("service-requests", idempotency_key, sr.model_dump(mode="json"))
     return sr
 
 

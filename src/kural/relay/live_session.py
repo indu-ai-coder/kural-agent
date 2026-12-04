@@ -163,8 +163,9 @@ class LiveSessionManager:
         """The current turn's context (one object per turn, so citations and timings collect)."""
         if self._turn_ctx is None or self._turn_ctx.turn != self.state.turn:
             self._turn_ctx = TurnContext(
-                self.session_id, self.state.turn, self.uid_hash, emit=self._send
-            )
+                self.session_id, self.state.turn, self.uid_hash, emit=self._send,
+                note=self.push_context,
+            )  # fmt: skip
         self._turn_ctx.latest_user_transcript = self.state.user_text
         return self._turn_ctx
 

@@ -62,5 +62,6 @@ class ConfirmActionHandler:
                 latest_user_transcript=ctx.latest_user_transcript,
                 via="voice",
                 emit=ctx.emit,
+                notify=ctx.note,
             )
         )

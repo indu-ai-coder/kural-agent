@@ -42,6 +42,7 @@ paths:
       responses:
         "201": { description: done, content: { application/json: { schema: { $ref: "#/components/schemas/RemoteAction" } } } }
         "200": { description: idempotent replay (same key), content: { application/json: { schema: { $ref: "#/components/schemas/RemoteAction" } } } }
+        "503": { description: "a request with this Idempotency-Key is still in progress (Retry-After: 2); retry with the same key" }
         "404": { description: unknown service }
         "422": { description: validation error (action does not fit the service type, bad channel) }
   /van-stock:
@@ -72,6 +73,7 @@ paths:
       responses:
         "201": { description: created, content: { application/json: { schema: { $ref: "#/components/schemas/ServiceRequest" } } } }
         "200": { description: idempotent replay, content: { application/json: { schema: { $ref: "#/components/schemas/ServiceRequest" } } } }
+        "503": { description: "a request with this Idempotency-Key is still in progress (Retry-After: 2); retry with the same key" }
         "422": { description: validation error (unknown service or cabinet, bad team or priority) }
   /service-requests/{sr_id}:
     get:

@@ -106,12 +106,12 @@ class FakeNetops:
 class FakeSR:
     backend = "mock"
 
-    def __init__(self, log: Log, fail: bool = False, timeouts: int = 0) -> None:
-        self.log, self.fail, self.timeouts = log, fail, timeouts
+    def __init__(self, log: Log, fail: bool = False, timeouts: int = 0, delay: float = 0.0) -> None:
+        self.log, self.fail, self.timeouts, self.delay = log, fail, timeouts, delay
 
     async def create(self, req, idempotency_key: str) -> ServiceRequest:  # noqa: ANN001
         self.log.calls.append(("create", req, idempotency_key))
-        await asyncio.sleep(0.01)  # lets a concurrent confirm interleave
+        await asyncio.sleep(0.01 + self.delay)  # lets a concurrent confirm interleave
         if self.timeouts:  # the backend did it, but the answer never arrived
             self.timeouts -= 1
             raise AdapterError("unavailable", "POST /service-requests: ReadTimeout", uncertain=True)
@@ -145,23 +145,38 @@ class FakeCabinets:
 
 class Rig:
     def __init__(
-        self, max_writes: int = 5, fail_sr: bool = False, sr_timeouts: int = 0, **netops
-    ) -> None:  # noqa: ANN003, E501
-        self.log, self.clock, self.events = Log(), Clock(), []
+        self, max_writes: int = 5, fail_sr: bool = False, sr_timeouts: int = 0,
+        sr_delay: float = 0.0, answer_within_s: float = 2.0, **netops,
+    ) -> None:  # noqa: ANN003  # fmt: skip
+        self.log, self.clock, self.events, self.notes = Log(), Clock(), [], []
         self.store = MemoryPendingStore()
         self.guard = ConfirmationGuard(
             store=self.store,
-            sr=FakeSR(self.log, fail=fail_sr, timeouts=sr_timeouts),
+            sr=FakeSR(self.log, fail=fail_sr, timeouts=sr_timeouts, delay=sr_delay),
             netops=FakeNetops(self.log, **netops),
             stock=FakeStock(),
             cabinets=FakeCabinets(),
             ttl_s=120,
             max_writes=max_writes,
             clock=self.clock,
+            answer_within_s=answer_within_s,
+            recheck_every_s=0.01,
+            recheck_attempts=2,
         )
 
     async def emit(self, msg) -> None:  # noqa: ANN001
         self.events.append(msg)
+
+    async def note(self, text: str) -> None:
+        self.notes.append(text)
+
+    async def settled(self) -> None:
+        """Wait until background writes / re-checks are done."""
+        for _ in range(300):
+            if not self.guard._in_flight:
+                return
+            await asyncio.sleep(0.01)
+        raise AssertionError("background write never settled")
 
     async def propose(
         self, action_type="create_service_request", payload=None, turn=3, session="s1"
@@ -189,6 +204,7 @@ class Rig:
             latest_user_transcript=text,
             via=via,
             emit=self.emit,
+            notify=self.note,
         )
 
     def writes(self) -> list[tuple]:
@@ -312,30 +328,69 @@ async def test_adapter_failure_is_failed_and_does_not_count_as_a_write():
     assert "confirmation_id" in await rig.propose()  # the failed write left the limit untouched
 
 
-async def test_a_write_timeout_stays_pending_and_the_next_yes_retries_with_the_same_key():
-    """Decision 45 (live T12 run): the POST timed out but the backend had made SR-20001."""
-    rig = Rig(sr_timeouts=1, max_writes=1)
+async def test_one_write_timeout_is_retried_at_once_with_the_same_key():
+    """Decision 47: the relay retries an uncertain write itself before involving anyone."""
+    rig = Rig(sr_timeouts=1)
+    cid = (await rig.propose(turn=3))["confirmation_id"]
+    out = await rig.confirm(cid)
+    assert out["status"] == "committed" and [c[2] for c in rig.writes()] == [cid, cid]
+    assert rig.statuses() == ["pending", "committed"] and rig.notes == []  # model answered directly
+
+
+async def test_two_timeouts_mean_checking_then_the_background_check_reports_the_result():
+    rig = Rig(sr_timeouts=2, max_writes=1)
     cid = (await rig.propose(turn=3))["confirmation_id"]
     rig.clock.now += timedelta(seconds=110)  # close to expiry
-    first = await rig.confirm(cid, turn=4)
-    assert first["status"] == "unknown" and first["reason"] == "outcome_unknown"
+    out = await rig.confirm(cid)
+    assert out["status"] == "checking" and "Don't ask for a new yes" in out["instruction"]
     stored = await rig.store.get(cid)
     assert stored.status == "pending" and stored.refusals == 0
-    assert stored.expires_at == rig.clock.now + timedelta(seconds=120)  # retry window restarts
-    assert rig.events[-1].status == "pending" and rig.events[-1].reason == "outcome_unknown"
-    assert await rig.store.count_committed("s1") == 0  # an unknown is not a committed write
-    second = await rig.confirm(cid, text="sari", turn=5)
-    assert second["status"] == "committed"
-    keys = [c[2] for c in rig.writes()]
-    assert keys == [cid, cid]  # same idempotency key both times: the backend dedups
+    assert stored.expires_at == rig.clock.now + timedelta(seconds=120)  # window restarts
+    assert rig.events[-1].status == "pending" and rig.events[-1].reason == "checking"
+    await rig.settled()
+    assert (await rig.store.get(cid)).status == "committed"
+    assert [c[2] for c in rig.writes()] == [cid, cid, cid]  # one key: the backend dedups
+    (note,) = rig.notes
+    assert "committed" in note and "SR-20418" in note and note.startswith("(System update")
+    assert rig.statuses()[-1] == "committed"
 
 
-async def test_an_uncertain_remote_fix_also_stays_pending():
+async def test_a_confirm_or_tap_during_the_check_starts_no_second_write():
+    rig = Rig(sr_timeouts=2)
+    cid = (await rig.propose(turn=3))["confirmation_id"]
+    rig.guard.recheck_every_s = 0.2
+    assert (await rig.confirm(cid))["status"] == "checking"
+    writes_so_far = len(rig.writes())
+    assert (await rig.confirm(cid, text=None, via="ui"))["status"] == "checking"
+    assert (await rig.confirm(cid, turn=6))["status"] == "checking"
+    assert len(rig.writes()) == writes_so_far
+    rig.clock.now += timedelta(seconds=500)
+    assert await rig.guard.expire_stale("s1", rig.emit) == 0  # never expired mid-write
+    await rig.settled()
+    assert (await rig.store.get(cid)).status == "committed"
+
+
+async def test_when_every_check_is_uncertain_it_stays_pending_and_kural_asks():
     rig = Rig(fail_execute=True)
     cid = (await rig.propose("remote_fix", FIX_ARGS))["confirmation_id"]
+    assert (await rig.confirm(cid))["status"] == "checking"
+    await rig.settled()
+    assert (await rig.store.get(cid)).status == "pending"  # never reported as done
+    assert [c[0] for c in rig.log.calls] == ["execute"] * 4  # 2 now + 2 re-checks, no post-check
+    (note,) = rig.notes
+    assert "unknown" in note and "try again" in note
+    assert rig.events[-1].reason == "outcome_unknown"
+
+
+async def test_a_slow_backend_answers_checking_in_time_and_the_result_follows():
+    rig = Rig(sr_delay=0.3, answer_within_s=0.05)
+    cid = (await rig.propose(turn=3))["confirmation_id"]
     out = await rig.confirm(cid)
-    assert out["status"] == "unknown" and (await rig.store.get(cid)).status == "pending"
-    assert [c[0] for c in rig.log.calls] == ["execute"]  # no post-check without a result
+    assert out["status"] == "checking" and rig.events[-1].reason == "checking"
+    await rig.settled()
+    (note,) = rig.notes
+    assert "committed" in note and "SR-20418" in note
+    assert len(rig.writes()) == 1
 
 
 async def test_a_backend_that_reports_failed_is_failed_without_a_post_check():
@@ -349,7 +404,7 @@ async def test_concurrent_voice_and_ui_confirms_write_exactly_once():
     rig = Rig()
     cid = (await rig.propose(turn=3))["confirmation_id"]
     a, b = await asyncio.gather(rig.confirm(cid, turn=4), rig.confirm(cid, text=None, via="ui"))
-    assert sorted([a.get("status"), b.get("status")]) == ["committed", "refused"]
+    assert sorted([a.get("status"), b.get("status")]) == ["checking", "committed"]  # 2nd: in flight
     assert len(rig.writes()) == 1
 
 

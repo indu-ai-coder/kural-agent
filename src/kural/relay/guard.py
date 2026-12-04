@@ -25,6 +25,7 @@ from kural.relay.adapters.base import AdapterError
 from kural.relay.guard_tokens import check
 from kural.relay.pending_store import PendingStore
 from kural.relay.tool_handlers.ids import cabinet_id, service_id
+from kural.shared import prompts
 from kural.shared.models import (
     ActionUpdateMsg,
     PendingAction,
@@ -37,6 +38,7 @@ from kural.shared.models import (
 
 log = logging.getLogger("kural.relay.guard")
 Emit = Callable[[Any], Awaitable[None]]
+Notify = Callable[[str], Awaitable[None]]  # a relay note to the model (push_context)
 Via = Literal["voice", "ui"]
 
 FTTH_ACTIONS = {"reboot_ont", "change_wifi_channel", "set_wifi_band", "reprovision_ont"}
@@ -72,17 +74,29 @@ RESULTS: dict[str, dict[str, str]] = {
         "instruction": "The confirmation expired; propose the action again if still needed.",
     },
     "cancelled": {"status": "cancelled", "instruction": "Tell the user it is cancelled."},
+    "checking": {
+        "status": "checking",
+        "reason": "outcome_unknown",
+        "instruction": "The system is slow to confirm. Say you are checking with it. Don't ask"
+        " for a new yes and don't say it is done; the result follows.",
+    },
     "unknown": {
         "status": "unknown",
         "reason": "outcome_unknown",
-        "instruction": "The system did not confirm in time. Ask for a yes again: it retries the"
-        " same request, so nothing is duplicated. Don't say it was done.",
+        "instruction": "The system could not confirm it. Ask whether to try again: a yes"
+        " retries the same request, so nothing is duplicated. Don't say it was done.",
     },
     "failed": {
         "error": "backend_unavailable",
         "instruction": "Apologise briefly; the change was not confirmed. Offer to try again.",
     },
 }
+
+
+class _Waiter:
+    """Whether confirm() stopped waiting (then the outcome goes to the model as a note)."""
+
+    gave_up = False
 
 
 class CabinetDirectory(Protocol):
@@ -123,10 +137,17 @@ class ConfirmationGuard:
         ttl_s: int,
         max_writes: int,
         clock: Callable[[], datetime] = lambda: datetime.now(UTC),
+        answer_within_s: float = 12.0,
+        recheck_every_s: float = 10.0,
+        recheck_attempts: int = 3,
     ) -> None:
         self.store, self.sr, self.netops, self.stock = store, sr, netops, stock
         self.cabinets, self.ttl_s, self.max_writes, self.clock = cabinets, ttl_s, max_writes, clock
+        self.answer_within_s = answer_within_s  # the model hears "checking" after this
+        self.recheck_every_s, self.recheck_attempts = recheck_every_s, recheck_attempts
         self._locks: defaultdict[str, asyncio.Lock] = defaultdict(asyncio.Lock)
+        self._in_flight: set[str] = set()  # a write (or its re-checks) is running
+        self._tasks: set[asyncio.Task] = set()
 
     # ------------------------------------------------------------------ propose
     async def propose(
@@ -245,8 +266,13 @@ class ConfirmationGuard:
         latest_user_transcript: str | None,
         via: Via,
         emit: Emit | None,
+        notify: Notify | None = None,
     ) -> dict[str, Any]:
-        """Every check of §4, then at most one adapter write."""
+        """Every check of §4, then the write (with the same key on every retry).
+
+        Returns within `answer_within_s`: if the backend is slower, the model hears "checking"
+        and gets the final outcome later through `notify` (a relay note), never a guess.
+        """
         await self.expire_stale(session_id, emit)
         async with self._locks[confirmation_id]:
             action = await self.store.get(confirmation_id)
@@ -258,6 +284,8 @@ class ConfirmationGuard:
                 return _refused(
                     "already_decided", "Tell the user the outcome; don't confirm again."
                 )
+            if confirmation_id in self._in_flight:  # already being written: never twice
+                return RESULTS["checking"]
             if decision == "cancel":
                 return await self._finish(action, "cancelled", via, emit, RESULTS["cancelled"])
             reason = self._refusal_reason(action, turn, latest_user_transcript, via)
@@ -265,7 +293,15 @@ class ConfirmationGuard:
                 await self.store.add_refusal(confirmation_id)
                 await self._emit(emit, action, "refused", reason=reason)
                 return _refused(reason, READ_BACK_AGAIN)
-            return await self._commit(action, via, emit)
+            self._in_flight.add(confirmation_id)
+        waiter = _Waiter()
+        task = self._spawn(self._settle(action, via, emit, notify, waiter))
+        done, _ = await asyncio.wait({task}, timeout=self.answer_within_s)
+        if task in done:
+            return task.result()
+        waiter.gave_up = True  # the outcome will reach the model as a note
+        await self._emit(emit, action, "pending", reason="checking")
+        return RESULTS["checking"]
 
     @staticmethod
     def _refusal_reason(action: PendingAction, turn: int, text: str | None, via: Via) -> str | None:
@@ -275,7 +311,51 @@ class ConfirmationGuard:
             return "same_turn"
         return None if check(text or "").passed else "no_explicit_confirmation"
 
-    async def _commit(self, action: PendingAction, via: Via, emit: Emit | None) -> dict[str, Any]:
+    async def _settle(
+        self, action: PendingAction, via: Via, emit: Emit | None, notify: Notify | None,
+        waiter: _Waiter,
+    ) -> dict[str, Any]:  # fmt: skip
+        """Write; on an uncertain error retry once at once with the same key (decision 47)."""
+        cid = action.confirmation_id
+        try:
+            kind, data = await self._attempt(action)
+            if kind == "uncertain":
+                kind, data = await self._attempt(action)  # safe: same idempotency key
+            if kind == "uncertain":  # still unknown: keep checking in the background
+                await self._keep_pending(action, emit, "checking")
+                self._spawn(self._recheck(action, via, emit, notify))
+                return RESULTS["checking"]
+            outcome = await self._conclude(action, via, emit, kind, data)
+            self._in_flight.discard(cid)
+            if waiter.gave_up:
+                await self._notify(notify, action, outcome)
+            return outcome
+        except BaseException:
+            self._in_flight.discard(cid)
+            raise
+
+    async def _recheck(
+        self, action: PendingAction, via: Via, emit: Emit | None, notify: Notify | None
+    ) -> None:
+        """Retry the same write (same key) a few times; report only what the backend says."""
+        try:
+            for _ in range(self.recheck_attempts):
+                await asyncio.sleep(self.recheck_every_s)
+                kind, data = await self._attempt(action)
+                if kind != "uncertain":
+                    outcome = await self._conclude(action, via, emit, kind, data)
+                    await self._notify(notify, action, outcome)
+                    return
+            await self._keep_pending(action, emit, "outcome_unknown")
+            await self._notify(notify, action, RESULTS["unknown"])
+        except Exception:  # noqa: BLE001 - a closed session must not crash the loop
+            log.warning("re-check failed", exc_info=True,
+                        extra={"fields": {"confirmation_id": action.confirmation_id}})  # fmt: skip
+        finally:
+            self._in_flight.discard(action.confirmation_id)
+
+    async def _attempt(self, action: PendingAction) -> tuple[str, Any]:
+        """One adapter write → ("ok", result) | ("failed", None) | ("uncertain", None)."""
         fields = {"session_id": action.session_id, "confirmation_id": action.confirmation_id,
                   "action_type": action.action_type, "hop": "adapter_write"}  # fmt: skip
         try:
@@ -283,43 +363,50 @@ class ConfirmationGuard:
         except (AdapterError, TimeoutError, OSError) as exc:
             if isinstance(exc, AdapterError) and not exc.uncertain:
                 log.warning("guarded write failed: %s", exc, extra={"fields": fields})
-                return await self._finish(action, "failed", via, emit, RESULTS["failed"])
+                return "failed", None
             log.warning("guarded write outcome unknown: %s", exc, extra={"fields": fields})
-            return await self._unknown(action, emit)
+            return "uncertain", None
         except ValidationError as exc:  # the stored payload no longer validates: definite
             log.warning("guarded write failed: %s", exc, extra={"fields": fields})
-            return await self._finish(action, "failed", via, emit, RESULTS["failed"])
+            return "failed", None
         if result is None:
             log.warning("backend reported the action failed", extra={"fields": fields})
-            return await self._finish(action, "failed", via, emit, RESULTS["failed"])
+            return "failed", None
         log.info("guarded write committed", extra={"fields": fields | {"external_id": result[0]}})
-        external_id, url, backend, post_check = result
-        updates = {
-            "external_id": external_id,
-            "url": url,
-            "backend": backend,
-            "post_check": post_check.model_dump() if post_check else None,
-        }
-        out = {
-            "status": "committed",
-            "external_id": external_id,
-            "url": url,
-            "backend": backend,
-            "post_check": updates["post_check"],
-        }
-        out = {k: v for k, v in out.items() if v is not None}
+        return "ok", result
+
+    async def _conclude(
+        self, action: PendingAction, via: Via, emit: Emit | None, kind: str, data: Any
+    ) -> dict[str, Any]:
+        """Store and emit a definite outcome: committed (backend confirmed) or failed."""
+        if kind != "ok":
+            return await self._finish(action, "failed", via, emit, RESULTS["failed"])
+        external_id, url, backend, post_check = data
+        updates = {"external_id": external_id, "url": url, "backend": backend,
+                   "post_check": post_check.model_dump() if post_check else None}  # fmt: skip
+        out = {"status": "committed"} | {k: v for k, v in updates.items() if v is not None}
         return await self._finish(action, "committed", via, emit, out, updates)
 
-    async def _unknown(self, action: PendingAction, emit: Emit | None) -> dict[str, Any]:
-        """A timeout or 5xx: the backend may have applied it, so stay pending (decision 45).
-
-        The next yes retries with the same confirmation_id = idempotency key, so the backend
-        returns what it already made instead of a duplicate. The retry window restarts.
-        """
+    async def _keep_pending(self, action: PendingAction, emit: Emit | None, reason: str) -> None:
+        """Outcome unknown: stay pending, restart the retry window, tell the screen."""
         expires = max(action.expires_at, self.clock() + timedelta(seconds=self.ttl_s))
         await self.store.transition(action.confirmation_id, "pending", {"expires_at": expires})
-        await self._emit(emit, action, "pending", reason="outcome_unknown")
-        return RESULTS["unknown"]
+        await self._emit(emit, action, "pending", reason=reason)
+
+    async def _notify(self, notify: Notify | None, action: PendingAction, outcome: dict) -> None:
+        if notify is None:
+            return
+        note = prompts.load("action_result_note", 1).format(
+            action_type=action.action_type, confirmation_id=action.confirmation_id,
+            outcome=outcome_text(outcome),
+        )  # fmt: skip
+        await notify(note)
+
+    def _spawn(self, coro: Awaitable[Any]) -> asyncio.Task:
+        task = asyncio.ensure_future(coro)
+        self._tasks.add(task)
+        task.add_done_callback(self._tasks.discard)
+        return task
 
     async def _write(self, action: PendingAction) -> tuple | None:
         """The adapter call (re-validated payload); None when the backend reports failure."""
@@ -372,6 +459,8 @@ class ConfirmationGuard:
         """Expire this session's pending actions past `expires_at`; returns how many."""
         now, count = self.clock(), 0
         for action in await self.store.list_pending(session_id):
+            if action.confirmation_id in self._in_flight:
+                continue  # a write or re-check is running: its outcome decides, not the clock
             if now >= action.expires_at and await self.store.transition(
                 action.confirmation_id, "pending", {"status": "expired", "decided_at": now}
             ):
@@ -390,6 +479,17 @@ class ConfirmationGuard:
                     **fields,
                 )
             )
+
+
+def outcome_text(outcome: dict) -> str:
+    """Short, model-readable outcome (status, ID, reason, post-check)."""
+    parts = [outcome.get("status") or outcome.get("error") or "unknown"]
+    for key in ("external_id", "reason"):
+        if outcome.get(key):
+            parts.append(f"{key} {outcome[key]}")
+    if (check := outcome.get("post_check")) is not None:
+        parts.append(f"post_check {check['flag']}: {check['summary_en']}")
+    return ", ".join(parts)
 
 
 def _propose_result(action: PendingAction) -> dict[str, Any]:

@@ -244,3 +244,46 @@ async def test_reseed_with_reset_restarts_ids_and_line_state(ops_client, ops_db)
     assert diag["wifi"]["flag"] == "congested"
     r = await ops_client.post("/service-requests", json=SR_BODY, headers=key("r1"))
     assert (r.status_code, r.json()["sr_id"]) == (201, "SR-20001")
+
+
+async def test_concurrent_requests_with_one_key_create_one_record(ops_client, ops_db):
+    """A client retry can arrive while the first request is still running (6-8 s from a
+    laptop): both must get the same SR / action, and only one may be stored."""
+    import asyncio
+
+    srs = await asyncio.gather(
+        *(
+            ops_client.post("/service-requests", json=SR_BODY, headers=key("race1"))
+            for _ in range(3)
+        )
+    )
+    assert len({r.json()["sr_id"] for r in srs}) == 1
+    assert sorted(r.status_code for r in srs) == [200, 200, 201]
+    stored = await ops_db.collection("mock_service_requests").get()
+    assert len(stored) == 1
+
+    fixes = await asyncio.gather(
+        *(ops_client.post("/services/SVC-88112/actions", json=FIX_BODY, headers=key("race2"))
+          for _ in range(3))
+    )  # fmt: skip
+    assert len({r.json()["action_id"] for r in fixes}) == 1
+    assert len(await ops_db.collection("mock_remote_actions").get()) == 1
+
+
+async def test_a_failed_request_releases_its_key_and_in_flight_keys_get_503(
+    ops_client, ops_db, monkeypatch
+):
+    from kural.ops_mock.store import OpsStore
+    from kural.shared.config import get_settings
+
+    bad = {**SR_BODY, "service_id": "SVC-99999"}
+    assert (
+        await ops_client.post("/service-requests", json=bad, headers=key("rel1"))
+    ).status_code == 422
+    ok = await ops_client.post("/service-requests", json=SR_BODY, headers=key("rel1"))
+    assert ok.status_code == 201  # the 422 released the claim, so the key is usable again
+
+    await OpsStore(ops_db).claim_replay("service-requests", "ca_busy")  # another request's claim
+    monkeypatch.setattr(get_settings(), "idempotency_wait_s", 0.3)
+    busy = await ops_client.post("/service-requests", json=SR_BODY, headers=key("busy"))
+    assert busy.status_code == 503 and busy.headers["retry-after"] == "2"

@@ -49,6 +49,7 @@ class TurnContext:
     tool_ms: dict[str, float] = field(default_factory=dict)  # per tool, this turn
     retrieval: dict[str, float] = field(default_factory=dict)  # embed/knn/total ms
     emit: Callable[[Any], Awaitable[None]] | None = None  # send an event to the client
+    note: Callable[[str], Awaitable[None]] | None = None  # a relay note to the model (later)
 
 
 class ToolDispatcher(Protocol):

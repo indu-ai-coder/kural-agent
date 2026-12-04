@@ -631,3 +631,33 @@ How prompts evolved: runtime prompts (`/prompts`) and Claude Code task prompts (
   - (1) **Read-back fidelity:** the model paraphrased the proposal's parameters wrongly. Options: a live_system_v5 line "say the read-back's action and values exactly; never change band/channel/priority/team", and/or make the T14 action card the primary confirmation surface.
   - (2) `ws_cli` voice/typed confirmations only; a spoken "sari" via the mic path is untested live (input transcription timing vs the confirm call).
   - (3) Unknown-outcome retry needs the engineer to say yes again; if the action expires first, nothing is retried (the backend may hold the record).
+
+### 2026-12-04 09:08 IST · T12 follow-up · Automatic write retry + background re-check (decision 47); ops-mock idempotency race; write latency from the laptop
+- Prompt given (excerpt): "on a write timeout, let the relay retry once automatically with the same confirmation_id/idempotency key … before involving the engineer. Only if that also times out, keep it pending and have Kural say it's checking, not ask for a fresh yes straight away. Never report success until the backend confirms. And find out why the POST took >6 s from the laptop (Firestore round trips?): note the timing and re-check it on Cloud Run in T18."
+- **Why the POST is slow (measured from the laptop, warm unless noted):**
+  - One Firestore call is ~770 ms (doc get 770, query 802, set 774); a counter transaction ~1.1 s (2.2 s cold).
+  - ops-mock's SR create makes ~8 sequential round trips: replay check, service read (+ cabinet query), counter transaction, SR write, replay write. That is ≈ 4.2–5 s warm.
+  - Measured POSTs: 8.4 s (cold), 6.0 s, 4.6 s. A same-key replay takes 0.3 s.
+  - So the time is distance to us-central1, not the code. T18 re-measures on Cloud Run (note added to the plan).
+- **Bug found by the measurement:** with a 5 s write timeout and 6–8 s POSTs, the HTTP client's retry (same key) arrived while the first request was still running. ops-mock's check-then-act idempotency let both create an SR; a test reproduced it.
+  - Fix: `claim_replay` reserves the key atomically (Firestore `create()`). A concurrent same-key request waits (`IDEMPOTENCY_WAIT_S`) for the first response and returns it with 200, or gets 503 + Retry-After while it is still running. A failed request releases its claim.
+  - Tests: 3 concurrent same-key POSTs → one SR (3/3 runs); release after a 422; 503 when in flight.
+- **Guard (decision 47):**
+  - An uncertain write (timeout/5xx) is retried at once with the same key.
+  - If still uncertain: stays `pending`, the retry window restarts, the model hears `checking` ("don't ask for a new yes, don't say it is done"), and `action_update(pending, reason=checking)` goes out.
+  - A background re-check (same key, `WRITE_RECHECK_S` × `WRITE_RECHECKS`) delivers the result to the screen and, as a note (`prompts/action_result_note_v1.md`), to the model.
+  - After all re-checks are uncertain, Kural asks whether to try again.
+  - If the backend is slower than `WRITE_TOOL_TIMEOUT_S - 2`, the model gets `checking` and the result follows as a note.
+  - While a write or re-check runs, confirms and taps return `checking` and start nothing, and expiry skips it. Success only on a backend-confirmed write.
+  - UI taps now run without blocking the audio reader.
+  - 5 new guard tests.
+- Key decisions + why: decision 47 (the human's rule; the ops-mock race fix makes the same-key retry truly safe).
+- Changed vs previous version: new prompt file `prompts/action_result_note_v1.md` (relay → model). Contracts: data-models §2 (`checking`) and §4 step 6; OpenAPI 503 on both POSTs; api.md; config `WRITE_RECHECK_S`, `WRITE_RECHECKS`, `IDEMPOTENCY_WAIT_S`.
+- Measured effect:
+  - pytest 484 passed; ruff clean.
+  - Live, S01 SR from the laptop: the first POST ran past 5 s, the client's same-key retry got the replay (ops-mock log: 200), and the guard committed SR-20004 after 10.7 s. Kural said the ID only then. The `checking` path did not trigger live (the client-level retry absorbed it); unit tests cover it.
+  - Demo data reset afterwards.
+- Human review needed on: run A2 repeated the read-back problem in a new form. Kural asked "already SR-20004 open… update the same SR?", but the pending action was a new SR, so "sari, podunga" created SR-20005. Writes are now exactly-once per confirmation, but the spoken question can still differ from the pending action. Options:
+  - (a) live_system_v5: read the read-back's action and values exactly;
+  - (b) a guard rule: refuse a new SR when an open SR exists for the same cabinet/service and team (`duplicate_open_sr`), so the model must say so;
+  - (c) the T14 card as the main confirmation surface.

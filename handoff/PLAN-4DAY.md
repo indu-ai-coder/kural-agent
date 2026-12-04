@@ -56,7 +56,7 @@
 | [ ] | T15 Firebase Auth sign-in | CC | Enable Google sign-in in Firebase console (You, 5 min) |
 | [ ] | T16 UI panels (follows slide 6 wireframe) | CC | |
 | [ ] | T17 deploy (relay, ops-mock, web) | CC + You | Approve IAM / console steps. **Relay on Cloud Run: request timeout 3600 s (long WebSockets) and session affinity on**; relay service account needs `roles/run.invoker` on ops-mock |
-| [ ] | T18 smoke test on cloud (S01 Raise, S02 Fix) | CC | |
+| [ ] | T18 smoke test on cloud (S01 Raise, S02 Fix) | CC | Re-measure the write path on Cloud Run: from the laptop a Firestore call is ~770 ms (transaction ~1.1 s, 2.2 s cold) and an SR POST 4.6–8.4 s (~8 sequential round trips; replay 0.3 s); expect well under 1 s in-region. Check how often `checking` appears (decision 47) |
 | [ ] | **CHECKPOINT (Fri 4 Dec, 20:00):** hero flow works on cloud? | You | If not, Day 4 morning fixes it and T19 is skipped |
 
 ## Day 4 · Sat 5 Dec: real backend, evidence, submit
