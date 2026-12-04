@@ -75,6 +75,21 @@ describe("Player", () => {
     expect(ctx.sources).toHaveLength(2);
   });
 
+  it("tells the page when playback starts and when it stops (drained or flushed)", () => {
+    const ctx = new FakeContext();
+    const player = new Player(ctx);
+    const changes: boolean[] = [];
+    player.onPlayingChange = (p) => changes.push(p);
+    player.enqueue(chunk(100), 1);
+    player.enqueue(chunk(100), 1);
+    expect(player.playing).toBe(true);
+    ctx.sources[0]?.onended?.({} as Event);
+    ctx.sources[1]?.onended?.({} as Event); // drained
+    player.enqueue(chunk(100), 2);
+    player.flush();
+    expect(changes).toEqual([true, false, true, false]);
+  });
+
   it("reports the first chunk of each turn once, at the time it becomes audible", () => {
     const ctx = new FakeContext();
     const reports: [number, number][] = [];

@@ -35,6 +35,8 @@ export class Player {
   private nextStart = 0;
   private readonly reported = new Set<number>();
   private readonly muted = new Set<number>();
+  /** Called when playback starts (true) and when everything has played or was flushed (false). */
+  onPlayingChange: ((playing: boolean) => void) | null = null;
 
   constructor(
     private readonly ctx: AudioContextLike,
@@ -52,9 +54,13 @@ export class Player {
     source.buffer = buffer;
     source.connect(this.ctx.destination);
     const startAt = Math.max(this.ctx.currentTime + START_LEAD_S, this.nextStart);
-    source.onended = () => this.sources.delete(source);
+    source.onended = () => {
+      this.sources.delete(source);
+      if (this.sources.size === 0) this.onPlayingChange?.(false);
+    };
     source.start(startAt);
     this.sources.add(source);
+    if (this.sources.size === 1) this.onPlayingChange?.(true);
     this.nextStart = startAt + buffer.duration;
     if (!this.reported.has(turnId)) {
       this.reported.add(turnId);
@@ -73,14 +79,20 @@ export class Player {
         // already stopped or never started: nothing to do
       }
     }
+    const wasPlaying = this.sources.size > 0;
     this.sources.clear();
     this.nextStart = 0;
+    if (wasPlaying) this.onPlayingChange?.(false);
   }
 
   /** Barge-in: stop playback and drop any late audio of this turn. */
   interrupt(turnId: number): void {
     this.muted.add(turnId);
     this.flush();
+  }
+
+  get playing(): boolean {
+    return this.sources.size > 0;
   }
 
   get queued(): number {

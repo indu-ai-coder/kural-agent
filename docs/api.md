@@ -43,6 +43,35 @@ Schema: `contracts/ws-protocol.schema.json`
 - `ready` is always the first event after `start` (it is sent on the first successful Live connect), and `resume_update` carries every new handle (also stored on the `sessions` doc).
 - Browser `Origin` must be in ALLOWED_ORIGINS (otherwise 4401). Non-browser clients send no Origin and still need a valid token.
 
+### Events timeline: one full hero turn (S01, from a live local run)
+What the web client sends (→) and receives (←) for "SVC-88107 ONT la LOS red light, enna pannanum?" (times are client ms, abridged; binary audio frames shown as `[audio]`). The UI panel each event feeds is in brackets.
+
+```text
+→ {"type":"start","id_token":"<Firebase ID token>","resume_handle":null,"client_info":{...}}
+← {"type":"ready","session_id":"…","model_id":"gemini-3.8-live","backends":{"sr":"mock","stock":"mock","netops":"mock"}}   [header: pill Listening, model, backend badge]
+→ [audio] 20 ms PCM16 frames, continuously (silence too)
+← {"type":"transcript","turn_id":4,"role":"user","text":"எஸ்விசி 88107","final":false}                [conversation: partial bubble; header: Visit SVC-88107]
+← {"type":"tool","turn_id":4,"name":"get_service","status":"started"}                                  [tool line; pill Thinking]
+← {"type":"tool","turn_id":4,"name":"run_diagnostics","status":"started"}
+← {"type":"transcript","turn_id":4,"role":"user","text":"எஸ்விசி 88107","final":true,"lang":"ta"}     [bubble final, tag TA]
+← {"type":"tool","turn_id":4,"name":"run_diagnostics","status":"ok","ms":2382}                        [tool line: 📡 run_diagnostics 2382 ms]
+← {"type":"citations","turn_id":4,"items":[{"chunk_id":"CHAT-20261118-NOC#001","source_type":"chat","lang":"mixed",…}]}   [sources: 💬 Chat, TA + EN; from get_service related_incidents]
+← {"type":"tool","turn_id":4,"name":"get_service","status":"ok","ms":5552}
+← {"type":"tool","turn_id":4,"name":"search_knowledge","status":"started"}
+← [audio] model reply starts                                                                              [pill Speaking]
+→ {"type":"vad_end","t_client_ms":82570.9}                                                               (once per turn, sent with ↓)
+→ {"type":"playback_started","turn_id":4,"t_client_ms":92914.6,"ttfa_ms":10343.7}
+← {"type":"transcript","turn_id":4,"role":"agent","text":"-31.2 dBm, adhu LOS. NOC chat-la CAB-C14 splitter alarm, 9 customers LOS-la irukkanga.","final":true,"lang":"tanglish"}   [agent bubble; the NOC chat card is highlighted]
+← {"type":"citations","turn_id":4,"items":[{"chunk_id":"SOP-FTTH-07#004","source_type":"sop",…},…]}  [sources: SOP card added]
+← {"type":"tool","turn_id":4,"name":"search_knowledge","status":"ok","ms":3971}
+← {"type":"turn_complete","turn_id":4}                                                                   (the model may answer in parts: several turn_complete per user turn)
+← {"type":"transcript","turn_id":4,"role":"agent","text":"SOP padi CAB-C14 street cabinet-la power level-a check pannunga.","final":true,"lang":"tanglish"}
+← {"type":"turn_complete","turn_id":4}
+← {"type":"latency","turn_id":4,"ttfa_ms":10343.7,"hops":{"relay_first_audio_ms":1765,"tool_total_ms":11905.6,"retrieval_ms":3970.3,"embed_ms":2080.4,"knn_ms":1889.6,"adapter_ms":7243.9},"grounded":true,"cost_est_usd":0.019342,"readback_checks":0,"readback_mismatches":0}   [latency strip: T4 · 10.3 s, red; tap for hops]
+```
+Then the Raise flow on the next turns: `action_update` `pending` (card shows the guard's exact `readback_text`, Confirm/Cancel) → the engineer says "ஆமாம்" or taps Confirm (`ui_decision`) → `action_update` `committed` with `external_id` "SR-20001" and `url` (card: "Raised SR-20001", linked). For a remote fix the committed card shows the RA ID plus `post_check`: "✓ verified" (flag ok) or "✗ not fixed".
+Tool times above are from a laptop far from us-central1; T18 re-measures on Cloud Run.
+
 ## 2. Relay ↔ Gemini Live (google-genai SDK, `vertexai=True`)
 Field names below were checked against `google-genai` 3.6.1 on Day 1 (T01); `spike/live_cli.py:build_config` is the working version.
 ```python

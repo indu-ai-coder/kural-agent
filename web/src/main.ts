@@ -1,6 +1,8 @@
-// Kural page (T14 audio core + T15 sign-in). A sign-in screen first, then the main screen with
-// mic, typed text, a status line, a latency line, an action card and a raw event log.
-// T16 builds the real panels on top of this.
+// Kural page: sign-in screen (T15), then the demo-grade main screen (T16): header with status
+// pill and mic button, conversation, tool activity, sources, action card, latency strip,
+// typed fallback, and a collapsed Debug log. Audio core from T14.
+
+import "./styles.css";
 
 import { type AuthPort, SignedOutError, type SignedInUser, firebaseAuth } from "./auth";
 import { startCapture, type Capture } from "./audio/capture";
@@ -8,9 +10,15 @@ import { RELAY_OUT_RATE } from "./audio/pcm";
 import { Player } from "./audio/player";
 import { EnergyVad, rms } from "./audio/vad";
 import { firebaseApp } from "./firebase";
-import { RELAY_EVENT_TYPES, type RelayEvent } from "./protocol";
+import { RELAY_EVENT_TYPES, type LatencyEvent, type RelayEvent } from "./protocol";
 import { AuthedSession } from "./session";
-import { type Card, HOW_TO_TRY, formatLatency, nextCard } from "./ui";
+import { HOW_TO_TRY } from "./ui";
+import { type Card, nextCard } from "./ui/action-card";
+import { type Sources, reduceSources } from "./ui/citations";
+import { type Bubble, agentText, reduceConversation } from "./ui/conversation";
+import { reduceLatency } from "./ui/latency";
+import { type MainView, buildMain, el } from "./ui/layout";
+import { type StatusState, type ToolActivity, initialStatus, reduceStatus, reduceTools, withPlayback } from "./ui/status";
 import { RelayClient } from "./ws";
 
 const RELAY_URL = (import.meta.env.VITE_RELAY_WS_URL as string | undefined) ?? "";
@@ -19,13 +27,6 @@ const AUTH_EMULATOR = import.meta.env.DEV
   ? (import.meta.env.VITE_FIREBASE_AUTH_EMULATOR_HOST as string | undefined)
   : undefined;
 const LOG_LINES = 200;
-
-function el<K extends keyof HTMLElementTagNameMap>(tag: K, text = "", attrs: Record<string, string> = {}) {
-  const node = document.createElement(tag);
-  node.textContent = text;
-  for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, v);
-  return node;
-}
 
 function howToTry(): HTMLElement {
   const box = el("aside", "", { class: "how-to-try" });
@@ -42,101 +43,62 @@ function howToTry(): HTMLElement {
   return box;
 }
 
-function buildPage(root: HTMLElement) {
-  const signInMsg = el("p", "", { id: "sign-in-message", role: "status" });
-  const signIn = el("button", "Sign in with Google");
-  const signInScreen = el("section", "", { id: "sign-in" });
-  signInScreen.append(el("h1", "Kural"), signInMsg, signIn, howToTry());
-
-  const who = el("span", "", { id: "who" });
-  const signOutBtn = el("button", "Sign out");
-  const status = el("p", "", { id: "status", role: "status" });
-  const start = el("button", "Start");
-  const stop = el("button", "Stop");
-  stop.disabled = true;
-  const text = el("input", "", { placeholder: "Type instead of speaking", autocomplete: "off" });
-  const send = el("button", "Send");
-  send.disabled = true;
-  const latency = el("p", "Latency: —", { id: "latency" });
-  const mic = el("p", "Mic: —", { id: "mic" });
-  const card = el("section", "", { id: "action-card" });
-  const log = el("pre", "", { id: "log" });
-  const header = el("header");
-  header.append(el("h1", "Kural"), who, signOutBtn);
-  const controls = el("div");
-  controls.append(start, stop);
-  const typing = el("div");
-  typing.append(text, send);
-  const mainScreen = el("section", "", { id: "main" });
-  mainScreen.append(header, howToTry(), status, controls, typing, latency, mic, card, el("h2", "Events"), log);
-  mainScreen.hidden = true;
-  root.append(signInScreen, mainScreen);
-  return { signInScreen, signInMsg, signIn, mainScreen, who, signOutBtn, status, start, stop, text, send, latency, mic, card, log };
+/** Everything the panels show, rebuilt from relay events. */
+interface UiState {
+  status: StatusState;
+  tools: ToolActivity;
+  bubbles: Bubble[];
+  sources: Sources;
+  card: Card | null;
+  latency: LatencyEvent[];
 }
 
-type Page = ReturnType<typeof buildPage>;
+const freshState = (): UiState => ({
+  status: initialStatus(),
+  tools: { turn: null, runs: [] },
+  bubbles: [],
+  sources: { turn: null, items: [] },
+  card: null,
+  latency: [],
+});
 
-function logEvent(page: Page, event: RelayEvent | { client: string }): void {
-  const line = JSON.stringify(event);
-  const lines = `${line.length > 300 ? `${line.slice(0, 300)}…` : line}\n${page.log.textContent ?? ""}`;
-  page.log.textContent = lines.split("\n").slice(0, LOG_LINES).join("\n");
+function logLine(view: MainView, entry: RelayEvent | { client: string }): void {
+  const line = JSON.stringify(entry);
+  const lines = `${line.length > 300 ? `${line.slice(0, 300)}…` : line}\n${view.log.textContent ?? ""}`;
+  view.log.textContent = lines.split("\n").slice(0, LOG_LINES).join("\n");
 }
 
-function renderCard(page: Page, card: Card | null, client: RelayClient): void {
-  page.card.replaceChildren();
-  if (card === null) return;
-  const confirm = el("button", "Confirm");
-  const cancel = el("button", "Cancel");
-  confirm.disabled = cancel.disabled = !card.canDecide;
-  confirm.onclick = () => {
-    confirm.disabled = cancel.disabled = true;
-    client.uiDecision(card.confirmationId, "confirm");
-  };
-  cancel.onclick = () => {
-    confirm.disabled = cancel.disabled = true;
-    client.uiDecision(card.confirmationId, "cancel");
-  };
-  page.card.append(
-    el("strong", `${card.actionType} · ${card.status}`),
-    el("p", card.readback, { class: "readback" }),
-    ...(card.note ? [el("p", card.note)] : []),
-    confirm,
-    cancel,
-  );
-}
-
-/** Start the mic for a ready session; without a mic the session stays usable by typing. */
-async function startMic(page: Page, relay: RelayClient, vad: EnergyVad): Promise<Capture | null> {
+/** Mic → VAD → relay. Push-to-talk sends silence while the button is up (keeps the stream). */
+async function startMic(view: MainView, relay: RelayClient, talking: () => boolean): Promise<Capture | null> {
+  const vad = new EnergyVad();
   let sent = 0;
   let peakRms = 0;
   try {
-    return await startCapture((frame) => {
+    return await startCapture((raw) => {
+      const frame = talking() ? raw : new ArrayBuffer(raw.byteLength);
       const samples = new Int16Array(frame);
       const ev = vad.push(samples, performance.now());
       if (ev?.type === "speech_start") relay.speechStarted(ev.t);
       if (ev?.type === "speech_end") relay.speechEnded(ev.t, ev.start);
-      if (ev?.type === "blip") {
-        relay.blipEnded(ev.t, ev.start); // used only if the relay transcribed it
-        logEvent(page, { client: `vad blip (${Math.round(ev.t - ev.start)} ms): counts only if transcribed` });
-      } else if (ev) {
-        logEvent(page, { client: `vad ${ev.type} at ${Math.round(ev.t)} ms (local, not sent)` });
-      }
+      if (ev?.type === "blip") relay.blipEnded(ev.t, ev.start); // used only if transcribed
+      if (ev) logLine(view, { client: `vad ${ev.type} at ${Math.round(ev.t)} ms (local, not sent)` });
       if (relay.sendAudio(frame)) sent += 1; // silence too: the relay's turn detection needs it
       peakRms = Math.max(peakRms, rms(samples));
       if (sent % 10 === 0) {
         const db = peakRms > 0 ? Math.round(20 * Math.log10(peakRms)) : -Infinity;
-        page.mic.textContent = `Mic: ${db} dBFS · ${vad.isSpeaking ? "speaking" : "silent"} · frames sent ${sent}`;
+        view.micLevel.textContent = `Mic: ${db} dBFS · ${vad.isSpeaking ? "speaking" : "silent"} · frames sent ${sent}`;
         peakRms = 0;
       }
     });
   } catch {
-    page.mic.textContent = "Mic: not available. Type your questions in the text box.";
+    view.note.textContent = "No microphone available: type your questions in the box below.";
     return null;
   }
 }
 
-/** One signed-in session: playback, relay client, auth retry, VAD and mic, wired together. */
-async function startSession(page: Page, auth: AuthPort, onAuthFailed: (m: string) => void) {
+/** One signed-in session wired to the panels; returns its stop function. */
+async function startSession(view: MainView, auth: AuthPort, pttHeld: () => boolean, onAuthFailed: (m: string) => void) {
+  const state = freshState();
   const playback = new AudioContext({ sampleRate: RELAY_OUT_RATE });
   await playback.resume();
   let client: RelayClient | null = null;
@@ -144,22 +106,36 @@ async function startSession(page: Page, auth: AuthPort, onAuthFailed: (m: string
   client = new RelayClient({
     url: RELAY_URL,
     player,
-    onSend: (msg) => logEvent(page, { client: `sent ${JSON.stringify(msg)}` }), // never `start`
-    onDiagnostic: (line) => logEvent(page, { client: line }),
+    onSend: (msg) => logLine(view, { client: `sent ${JSON.stringify(msg)}` }), // never `start`
+    onDiagnostic: (line) => logLine(view, { client: line }),
   });
   const relay = client;
-  const vad = new EnergyVad();
   let capture: Capture | null = null;
   let micTried = false;
-  let card: Card | null = null;
+  const decide = (id: string, d: "confirm" | "cancel") => relay.uiDecision(id, d);
+  const renderAll = () => {
+    view.renderStatus(state.status);
+    view.renderTools(state.tools);
+    view.renderConversation(state.bubbles);
+    view.renderSources(state.sources, agentText(state.bubbles, state.sources.turn));
+    view.renderCard(state.card, decide);
+    view.renderLatency(state.latency);
+  };
+  renderAll();
+  player.onPlayingChange = (playing) => {
+    state.status = withPlayback(state.status, playing);
+    view.renderStatus(state.status);
+  };
 
-  async function cleanup(): Promise<void> {
+  async function cleanup(pill: "ended" | "idle"): Promise<void> {
     player.flush();
     await capture?.stop();
     capture = null;
     if (playback.state !== "closed") await playback.close();
-    page.start.disabled = false;
-    page.stop.disabled = page.send.disabled = true;
+    state.status = { ...state.status, pill };
+    view.renderStatus(state.status);
+    view.send.disabled = true;
+    setMic(view, "idle");
   }
 
   const session = new AuthedSession(
@@ -167,97 +143,167 @@ async function startSession(page: Page, auth: AuthPort, onAuthFailed: (m: string
     relay,
     {
       onAuthFailed: (message) => {
-        void cleanup();
+        void cleanup("idle");
         onAuthFailed(message);
       },
       onClosed: (_code, reason) => {
-        page.status.textContent = reason;
-        void cleanup();
+        view.note.textContent = reason;
+        void cleanup("ended");
       },
     },
     { ua: navigator.userAgent, lang_hint: "ta" },
   );
 
-  for (const type of RELAY_EVENT_TYPES) relay.on(type, (e: RelayEvent) => logEvent(page, e));
-  relay.on("latency", (e) => (page.latency.textContent = `Latency: ${formatLatency(e)}`));
-  relay.on("action_update", (e) => {
-    card = nextCard(card, e);
-    renderCard(page, card, relay);
+  for (const type of RELAY_EVENT_TYPES) {
+    relay.on(type, (e: RelayEvent) => {
+      logLine(view, e);
+      state.status = reduceStatus(state.status, e, player.playing);
+      view.renderStatus(state.status);
+    });
+  }
+  relay.on("transcript", (e) => {
+    state.bubbles = reduceConversation(state.bubbles, e);
+    view.renderConversation(state.bubbles);
+    if (e.role === "agent") view.renderSources(state.sources, agentText(state.bubbles, state.sources.turn));
   });
-  relay.on("error", (e) => (page.status.textContent = `Relay error: ${e.message}`));
+  relay.on("interrupted", (e) => {
+    state.bubbles = reduceConversation(state.bubbles, e);
+    view.renderConversation(state.bubbles);
+  });
+  relay.on("tool", (e) => {
+    state.tools = reduceTools(state.tools, e);
+    view.renderTools(state.tools);
+  });
+  relay.on("citations", (e) => {
+    state.sources = reduceSources(state.sources, e);
+    view.renderSources(state.sources, agentText(state.bubbles, state.sources.turn));
+  });
+  relay.on("action_update", (e) => {
+    state.card = nextCard(state.card, e);
+    view.renderCard(state.card, decide);
+  });
+  relay.on("latency", (e) => {
+    state.latency = reduceLatency(state.latency, e);
+    view.renderLatency(state.latency);
+  });
+  relay.on("error", (e) => (view.note.textContent = `Relay error: ${e.message}`));
   relay.on("ready", async () => {
-    page.status.textContent = "Listening… speak, or type below.";
-    page.send.disabled = false;
+    view.note.textContent = "Listening… speak, or type below.";
+    view.send.disabled = false;
     if (micTried) return; // a 4401 retry reconnects; the mic is already running
     micTried = true;
-    capture = await startMic(page, relay, vad);
+    capture = await startMic(view, relay, () => !view.ptt.checked || pttHeld());
   });
 
-  page.send.onclick = () => {
-    relay.sendText(page.text.value);
-    page.text.value = "";
+  view.send.onclick = () => {
+    relay.sendText(view.text.value);
+    view.text.value = "";
   };
-  page.status.textContent = "Connecting…";
+  state.status = { ...state.status, pill: "connecting" };
+  view.renderStatus(state.status);
   await session.start();
   return async () => {
     session.stop();
-    await cleanup();
+    await cleanup("ended");
   };
+}
+
+type MicState = "idle" | "live" | "ptt" | "talking";
+
+function setMic(view: MainView, s: MicState): void {
+  const label: Record<MicState, string> = { idle: "🎙 Start", live: "■ Stop", ptt: "🎙 Hold to talk", talking: "🎙 Talking…" };
+  view.mic.textContent = label[s];
+  view.mic.classList.toggle("live", s === "live" || s === "talking");
+  view.mic.dataset["state"] = s;
+  view.end.hidden = s === "idle";
 }
 
 function main(): void {
   const root = document.getElementById("app");
   if (!root) return;
-  const page = buildPage(root);
+  const signInMsg = el("p", "", { role: "status" });
+  const signIn = el("button", "Sign in with Google", { class: "google" });
+  const signInScreen = el("section", "", { id: "sign-in" });
+  signInScreen.append(el("h1", "Kural"), el("p", "Voice assistant for telecom field engineers"), signInMsg, signIn, howToTry());
+  const view = buildMain(howToTry());
+  view.root.hidden = true;
+  root.append(signInScreen, view.root);
+
   let auth: AuthPort;
   try {
     auth = firebaseAuth(firebaseApp(), AUTH_EMULATOR);
   } catch (err) {
-    page.signInMsg.textContent = `Sign-in is not configured: ${err instanceof Error ? err.message : String(err)}`;
-    page.signIn.disabled = true;
+    signInMsg.textContent = `Sign-in is not configured: ${err instanceof Error ? err.message : String(err)}`;
+    signIn.disabled = true;
     return;
   }
   let stopSession: (() => Promise<void>) | null = null;
+  let held = false;
 
+  const stop = async () => {
+    await stopSession?.();
+    stopSession = null;
+    setMic(view, "idle");
+  };
   const show = (user: SignedInUser | null) => {
-    page.signInScreen.hidden = user !== null;
-    page.mainScreen.hidden = user === null;
-    page.start.disabled = user === null; // Start does not exist for a signed-out user
-    page.who.textContent = user ? `Signed in as ${user.label}` : ""; // screen only, never logged
+    signInScreen.hidden = user !== null;
+    view.root.hidden = user === null;
+    view.mic.disabled = user === null; // no session without a signed-in user
+    view.who.textContent = user ? `Signed in as ${user.label}` : ""; // screen only, never logged
   };
   auth.onChange(show);
+  setMic(view, "idle");
 
-  page.signIn.onclick = async () => {
-    page.signInMsg.textContent = "";
+  signIn.onclick = async () => {
+    signInMsg.textContent = "";
     try {
       await auth.signIn();
     } catch (err) {
-      page.signInMsg.textContent = `Sign-in did not complete (${err instanceof Error ? err.message : "cancelled"}).`;
+      signInMsg.textContent = `Sign-in did not complete (${err instanceof Error ? err.message : "cancelled"}).`;
     }
   };
-  page.signOutBtn.onclick = async () => {
-    await stopSession?.();
-    stopSession = null;
+  view.signOut.onclick = async () => {
+    await stop();
     await auth.signOut();
   };
-  page.start.onclick = async () => {
-    page.start.disabled = true;
-    page.stop.disabled = false;
-    try {
-      stopSession = await startSession(page, auth, (message) => {
-        stopSession = null;
-        page.signInMsg.textContent = message;
-      });
-    } catch (err) {
-      page.status.textContent =
-        err instanceof SignedOutError ? "Please sign in first." : `Could not start: ${err instanceof Error ? err.message : String(err)}`;
-      page.start.disabled = false;
-      page.stop.disabled = true;
+  view.end.onclick = () => void stop();
+  view.ptt.onchange = () => {
+    if (stopSession) setMic(view, view.ptt.checked ? "ptt" : "live");
+  };
+  view.mic.onpointerdown = () => {
+    if (stopSession && view.ptt.checked) {
+      held = true;
+      setMic(view, "talking");
     }
   };
-  page.stop.onclick = async () => {
-    await stopSession?.();
-    stopSession = null;
+  const release = () => {
+    if (held) {
+      held = false;
+      setMic(view, "ptt");
+    }
+  };
+  view.mic.onpointerup = release;
+  view.mic.onpointerleave = release;
+  view.mic.onclick = async () => {
+    if (stopSession) {
+      if (!view.ptt.checked) await stop(); // tap to stop; in push-to-talk the button is held instead
+      return;
+    }
+    view.mic.disabled = true;
+    view.note.textContent = "";
+    try {
+      stopSession = await startSession(view, auth, () => held, (message) => {
+        stopSession = null;
+        signInMsg.textContent = message;
+      });
+      setMic(view, view.ptt.checked ? "ptt" : "live");
+    } catch (err) {
+      view.note.textContent =
+        err instanceof SignedOutError ? "Please sign in first." : `Could not start: ${err instanceof Error ? err.message : String(err)}`;
+      setMic(view, "idle");
+    } finally {
+      view.mic.disabled = false;
+    }
   };
 }
 
