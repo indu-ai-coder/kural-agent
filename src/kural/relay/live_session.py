@@ -28,6 +28,7 @@ from google.genai import types
 from pydantic import BaseModel
 
 from kural.relay.lang_tag import tag
+from kural.relay.readback import ReadbackCheck, check_readback
 from kural.relay.session_store import SessionStore
 from kural.relay.tools import ToolDispatcher, TurnContext, tool_name
 from kural.shared.models import (
@@ -124,6 +125,9 @@ class LiveSessionManager:
         self.connects = 0
         self.dropped_frames = 0
         self.replayed_turns = 0
+        self.readback_checks: list[ReadbackCheck] = []  # T13 turns these into a metric
+        self._turn_spoken = ""  # everything Kural said in the current user turn
+        self._readback_judged: set[int] = set()
         self._queue: asyncio.Queue[tuple[str, Any]] = asyncio.Queue(maxsize=QUEUE_FRAMES)
         self._go_away_deadline: float | None = None
         self._tool_tasks: dict[str, asyncio.Task] = {}
@@ -184,6 +188,7 @@ class LiveSessionManager:
                     self._requeue_after_connect(replay=self.connects > 1)
                     end = await self._pump(live)
                 if end == "client_closed":
+                    self.finish_readback_check()
                     return
                 log.info("resuming after go_away", extra={"session_id": self.session_id})
                 continue
@@ -316,9 +321,11 @@ class LiveSessionManager:
             await self._send(InterruptedMsg(turn_id=s.turn))
         if content.turn_complete:
             s.model_speaking = False
+            spoken = s.agent_text
             await self._finish_turn_texts()
             await self._send(TurnCompleteMsg(turn_id=s.turn))
             s.awaiting_turn = True
+            self._turn_spoken = f"{self._turn_spoken} {spoken}".strip()
 
     async def _run_tool(self, live: Any, call: types.FunctionCall) -> None:
         """Dispatch one function call and always answer it with its id."""
@@ -340,6 +347,8 @@ class LiveSessionManager:
 
     # ------------------------------------------------------------------ helpers
     def _start_turn(self) -> None:
+        self.finish_readback_check()  # the previous user turn is over
+        self._turn_spoken = ""
         s = self.state
         s.turn += 1
         s.awaiting_turn = False
@@ -365,6 +374,25 @@ class LiveSessionManager:
             await self._send(
                 TranscriptMsg(turn_id=s.turn, role="agent", text=text, final=True, lang=tag(text))
             )  # noqa: E501
+
+    def finish_readback_check(self) -> None:
+        """Judge the last user turn's speech against its latest read-back (decision 48).
+
+        Runs once per user turn (when the next one starts, or the session ends): the model
+        often speaks a proposal across several model turns, and only the newest proposal is
+        on the card (older ones in the same turn were superseded).
+        """
+        ctx = self._turn_ctx
+        if ctx is None or not ctx.readbacks or ctx.turn in self._readback_judged:
+            return
+        self._readback_judged.add(ctx.turn)
+        result = check_readback(self._turn_spoken, ctx.readbacks[-1])
+        self.readback_checks.append(result)
+        fields = {"session_id": self.session_id, "turn": ctx.turn, "hop": "readback",
+                  "matched": result.matched, "missing": result.missing,
+                  "conflicts": result.conflicts}  # fmt: skip
+        log.log(logging.INFO if result.matched else logging.WARNING, "readback check",
+                extra={"fields": fields})  # fmt: skip
 
     async def _finish_turn_texts(self) -> None:
         await self._send_user_final()

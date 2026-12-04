@@ -104,7 +104,11 @@ class CabinetDirectory(Protocol):
 
 
 class Refusal(Exception):
-    """A propose that fails validation."""
+    """A propose the guard refuses (validation by default)."""
+
+    def __init__(self, detail: str, reason: str = "validation", instruction: str | None = None):
+        super().__init__(detail)
+        self.reason, self.instruction = reason, instruction
 
 
 def _refused(reason: str, instruction: str, detail: str | None = None) -> dict[str, Any]:
@@ -164,7 +168,7 @@ class ConfirmationGuard:
         try:
             clean, readback = await self._validate(action_type, payload, uid_hash)
         except Refusal as exc:
-            return _refused("validation", PROPOSE_REFUSED, str(exc))
+            return _refused(exc.reason, exc.instruction or PROPOSE_REFUSED, str(exc))
         if await self.store.count_committed(session_id) >= self.max_writes:
             return _refused("rate_limited", PROPOSE_REFUSED, "write limit for this session reached")
         if same := await self._same_pending(session_id, action_type, clean):
@@ -182,8 +186,19 @@ class ConfirmationGuard:
             created_at=now,
         )
         await self.store.create(action)
+        await self._supersede(session_id, action.confirmation_id, emit)
         await self._emit(emit, action, "pending", readback_text=readback, payload=clean)
         return _propose_result(action)
+
+    async def _supersede(self, session_id: str, keep: str, emit: Emit | None) -> None:
+        """One pending action per session: the newest, the one on the card (decision 48)."""
+        now = self.clock()
+        for old in await self.store.list_pending(session_id):
+            if old.confirmation_id == keep or old.confirmation_id in self._in_flight:
+                continue
+            stamp = {"status": "cancelled", "decided_at": now}
+            if await self.store.transition(old.confirmation_id, "pending", stamp):
+                await self._emit(emit, old, "cancelled", reason="superseded")
 
     async def _same_pending(
         self, session_id: str, action_type: str, payload: dict[str, Any]
@@ -218,15 +233,39 @@ class ConfirmationGuard:
             )
         except ValidationError as exc:
             raise Refusal(_pydantic_detail(exc)) from exc
-        if req.service_id:
-            await self._service(req.service_id)
+        svc = await self._service(req.service_id) if req.service_id else None
         if req.cabinet_id and not await self.cabinets.known_cabinet(req.cabinet_id):
             raise Refusal(f"unknown cabinet {req.cabinet_id}")
+        if dup := await self._duplicate_sr(req, svc.cabinet_id if svc else None):
+            target = f"service {req.service_id}" if req.service_id else f"cabinet {req.cabinet_id}"
+            raise Refusal(
+                f"{dup} is already open for {target} ({req.team} team)",
+                reason="duplicate_open_sr",
+                instruction=f"Tell the engineer {dup} is already open for this, so no new SR is"
+                " raised. Don't propose it again.",
+            )
         for part in req.parts:
             if not any(i.part_no == part.part_no for i in await self.stock.lookup(part.part_no)):
                 raise Refusal(f"unknown part {part.part_no}")
         clean = req.model_dump(mode="json", exclude={"created_by", "source"})
         return clean, _sr_readback(req)
+
+    async def _duplicate_sr(self, req: ServiceRequestCreate, svc_cabinet: str | None) -> str | None:
+        """An open SR already covering this one (decision 49), or None.
+
+        Same team, and: the same service, or a cabinet-wide SR (no service) on the cabinet the
+        new SR is about. Another service's SR on the same cabinet is not a duplicate.
+        """
+        cabinet = req.cabinet_id or svc_cabinet
+        candidates = []
+        if req.service_id:
+            candidates += await self.sr.list_open(service_id=req.service_id)
+        if cabinet:
+            candidates += [
+                o for o in await self.sr.list_open(cabinet_id=cabinet) if not o.service_id
+            ]
+        same_team = sorted({o.sr_id for o in candidates if o.team == req.team})
+        return same_team[0] if same_team else None
 
     async def _validate_fix(self, payload: dict[str, Any], uid_hash: str) -> tuple[dict, str]:
         try:

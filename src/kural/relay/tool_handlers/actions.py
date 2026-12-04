@@ -21,7 +21,7 @@ class _ProposeHandler:
         self.guard = guard
 
     async def run(self, args: Any, ctx: TurnContext) -> dict[str, Any]:
-        return await self.guard.propose(
+        result = await self.guard.propose(
             session_id=ctx.session_id,
             turn=ctx.turn,
             uid_hash=ctx.uid_hash,
@@ -29,6 +29,9 @@ class _ProposeHandler:
             payload=args.model_dump(exclude_none=True),
             emit=ctx.emit,
         )
+        if "readback_text" in result:  # checked against what Kural says this turn (T13 metric)
+            ctx.readbacks.append(result["readback_text"])
+        return result
 
 
 class ProposeServiceRequestHandler(_ProposeHandler):

@@ -12,6 +12,18 @@ import pytest
 from kural.shared.config import Settings, get_settings
 from tests.emulator import firestore_emulator
 
+
+def pytest_addoption(parser: pytest.Parser) -> None:
+    parser.addoption(
+        "--relay-url", default="ws://localhost:8080/ws",
+        help="relay WebSocket for live end-to-end tests (local or Cloud Run)",
+    )  # fmt: skip
+    parser.addoption(
+        "--relay-token", default=None,
+        help="Firebase ID token for --relay-url (default: Auth emulator test user)",
+    )  # fmt: skip
+
+
 ROOT = Path(__file__).resolve().parents[1]
 
 

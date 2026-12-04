@@ -50,6 +50,7 @@ class TurnContext:
     retrieval: dict[str, float] = field(default_factory=dict)  # embed/knn/total ms
     emit: Callable[[Any], Awaitable[None]] | None = None  # send an event to the client
     note: Callable[[str], Awaitable[None]] | None = None  # a relay note to the model (later)
+    readbacks: list[str] = field(default_factory=list)  # guard read-backs proposed this turn
 
 
 class ToolDispatcher(Protocol):

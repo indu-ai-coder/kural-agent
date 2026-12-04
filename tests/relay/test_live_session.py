@@ -347,3 +347,35 @@ def test_helpers():
     assert duration_ms("50s") == 50000 and duration_ms("1.5s") == 1500 and duration_ms(None) is None
     assert is_reconnectable(LiveClosed(1006)) and is_reconnectable(ConnectionResetError())
     assert not is_reconnectable(LiveClosed(1008)) and not is_reconnectable(ValueError())
+
+
+async def test_the_read_back_is_judged_once_per_user_turn_against_the_latest_proposal():
+    """Decision 48: speech across model turns counts; a superseded proposal does not."""
+
+    class ProposeDispatcher:
+        async def handle(self, name, args, ctx):  # noqa: ANN001, ANN201
+            ctx.readbacks.append(args["readback"])
+            return {"confirmation_id": "ca_AAAAAAAAAAAA"}
+
+    old = "Set the Wi-Fi of SVC-88112 to the 5 GHz band. Confirm?"
+    new = "Move the Wi-Fi of SVC-88112 to 2.4 GHz channel 1. Confirm?"
+    live = FakeLiveSession([
+        WaitFor(lambda s: s.sent_text == ["fix pannunga"]),
+        tool_call("propose_remote_fix", "fc-1", readback=old),
+        tool_call("propose_remote_fix", "fc-2", readback=new),  # replaces the first card
+        WaitFor(lambda s: len(s.tool_responses) == 2),
+        agent_says("Channel 6 congested. "), audio(), turn_complete(),  # model turn 1
+        agent_says(new), audio(), turn_complete(),  # model turn 2: the verbatim read-back
+        WaitFor(lambda s: len(s.sent_text) == 2), agent_says("Seri."), audio(), turn_complete(),
+    ])  # fmt: skip
+    mgr, sink, _ = await make(FakeConnect(live), dispatcher=ProposeDispatcher())
+    task = asyncio.create_task(mgr.run())
+    await until(lambda: mgr.connects == 1)
+    await mgr.push_text("fix pannunga")
+    await until(lambda: len(sink.of("turn_complete")) == 2)
+    assert mgr.readback_checks == []  # not judged mid-turn
+    await mgr.push_text("sari")  # the next user turn starts → judge the last one
+    await until(lambda: len(sink.of("turn_complete")) == 3)
+    await finish(mgr, task)
+    (check,) = mgr.readback_checks
+    assert check.matched, check

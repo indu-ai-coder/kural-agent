@@ -56,7 +56,7 @@ Keep them small; every token adds latency.
 // check_van_stock
 {"items":[{"part_no":"PATCH-SCAPC-3M","name":"SC/APC patch cord 3 m","qty":6,"location":"VAN-07","lead_time_days":0}]}
 // get_open_requests
-{"items":[{"sr_id":"SR-20412","status":"open","team":"fibre","cabinet_id":"CAB-C14","summary_en":"..."}]}
+{"items":[{"sr_id":"SR-20412","status":"open","team":"fibre","service_id":null,"cabinet_id":"CAB-C14","summary_en":"..."}]}   // service_id null = a cabinet-wide SR
 // propose_service_request / propose_remote_fix
 {"confirmation_id":"ca_x1y2z3...","readback_text":"Raise a P1 SR to the fibre team for cabinet CAB-C14: splitter fault, 1 service down. Confirm?",
  "instruction":"Read this back in the user's language and wait for an explicit yes."}
@@ -117,9 +117,11 @@ Errors: raise `AdapterError(code: Literal["not_found","conflict","validation","u
    - every `service_id` must exist in `services`; a `cabinet_id` must match a cabinet in `services`; a service request needs `service_id` **or** `cabinet_id`.
    - `create_service_request`: `team` and `priority` in their enums; every `parts[].part_no` exists in the stock catalogue.
    - `remote_fix`: the action must fit the service type (`reboot_ont`, `change_wifi_channel`, `set_wifi_band`, `reprovision_ont` → `ftth`; `resync_dth_entitlement` → `dth`); `change_wifi_channel` needs `band` and a `channel` allowed for it (2.4 GHz: 1, 6, 11; 5 GHz: 36, 40, 44, 48, 149, 153, 157, 161); `set_wifi_band` needs `band`.
+   - `create_service_request` **duplicate rule** (decision 49): refuse with reason `duplicate_open_sr` (detail and instruction name the open SR) when an open SR with the same team exists for the same service, or a cabinet-wide open SR (no service) exists on the cabinet the new SR is about. Another service's SR on the same cabinet is not a duplicate.
 2. If `writes_committed >= MAX_WRITES_PER_SESSION` → refuse with `rate_limited`.
-3. Build `readback_text` from a **template** per action type (English, short); the model reads it out in the user's language. The `reprovision_ont` template always says "customer offline for about 2 minutes".
-4. Store `pending_actions` with `status=pending`, `propose_turn=turn`, `expires_at=now+PENDING_ACTION_TTL_S`.
+3. Build `readback_text` **in code** from a template per action type and the validated payload (English, short; action, target, team, priority, band, channel). It is returned by `propose_*`, shown on the action card, and the model must say it **word for word** (decision 48). The `reprovision_ont` template always says "customer offline for about 2 minutes".
+4. If an unexpired pending action of the session has the same type and payload, return it (decision 46). Otherwise store `pending_actions` with `status=pending`, `propose_turn=turn`, `expires_at=now+PENDING_ACTION_TTL_S`, and **cancel every other pending action of the session** (`action_update(status="cancelled", reason="superseded")`), so exactly one action is pending: the one on the card, the only one a confirmation can apply to (decision 48). Actions with a write in flight are not touched.
+5. After the turn ends, the relay compares that turn's spoken text with each `readback_text` returned in it (`src/kural/relay/readback.py`: target IDs, priority, team, band, channel must be heard; no contradicting value) and logs `readback check` (matched, missing, conflicts). T13 turns this into a metric.
 
 `confirm(session, turn, confirmation_id, decision, latest_user_transcript, via="voice"|"ui") -> Outcome`. **Every** check must pass for `confirm`:
 1. Pending action exists and `session_id` matches (otherwise outcome `not_found`). If expired → set status `expired`, outcome `expired`. If status is already `committed`/`cancelled`/`failed` → outcome `refused`, reason `already_decided` (no adapter call).

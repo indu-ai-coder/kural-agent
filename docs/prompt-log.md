@@ -661,3 +661,36 @@ How prompts evolved: runtime prompts (`/prompts`) and Claude Code task prompts (
   - (a) live_system_v5: read the read-back's action and values exactly;
   - (b) a guard rule: refuse a new SR when an open SR exists for the same cabinet/service and team (`duplicate_open_sr`), so the model must say so;
   - (c) the T14 card as the main confirmation surface.
+
+### 2026-12-04 10:14 IST · P-3 · live_system_v4 → v5 (say the read-back word for word); deterministic read-back, one card, duplicate-SR rule (decisions 48, 49)
+- Prompt given (excerpt): human chose "live_system_v5 rule" and "Guard: refuse duplicate SR", and: "Also make the read-back deterministic: the guard builds readback_text in code from the pending action (action, band, channel, team, priority, target), returns it from propose_*, and the model must speak that text, not its own paraphrase. The web action card shows the same text, and 'confirm' only ever applies to the action on that card. Add a test that the spoken read-back (output transcript) matches readback_text on the S01 and S02 runs, and log any mismatch as a metric in T13."
+- What I (Claude Code) did:
+  - **Guard:** the read-back was already built in code; now a new proposal supersedes every other pending action of the session (`cancelled`, reason `superseded`), so exactly one action is pending (the card's) and a confirmation can only reach it.
+  - **Duplicate rule** (decision 49): an SR is refused as `duplicate_open_sr`, naming the open SR, when an open SR with the same team exists for the same service, or a cabinet-wide open SR covers the cabinet. `ServiceRequestSummary.service_id` added (null = cabinet-wide).
+  - **`src/kural/relay/readback.py`:** a deterministic matcher. Target IDs, priority, team ("<team> team"), band and channel from `readback_text` must be heard. Strict conflicts: priority, team, any SR/RA ID. Band/channel conflicts only when the proposed value is missing, because Kural may describe the current state.
+    - Unit tests use the real T12 transcripts (5 GHz vs 2.4/ch 1; "update SR-20004?"; a Tamil paraphrase without the team).
+  - **Relay:** judges once per user turn (speech across model turns; latest read-back only) and logs `readback check`. `LiveSessionManager.readback_checks` is kept for the T13 metric (plan row updated).
+  - **`src/kural/eval/ws_client.py`** (the T22 headless client, started now): typed turns; a turn ends at `turn_complete` with no open tools plus a 4 s grace in which only speech, tools, actions or audio count.
+  - **Live test** `tests/relay/test_readback_live.py` (`-m live`, `--relay-url`, `--relay-token`), runnable against Cloud Run in T18.
+  - **`prompts/live_system_v5.md`:** say `readback_text` word for word, then a short yes question in the user's language; never describe another action (propose again; the new card replaces the old); `checking` and `duplicate_open_sr` handling. Default prompt is now v5.
+- Changed vs previous version (v4 → v5):
+  - "read back the returned readback_text in the user's language" → "say readback_text word for word … keep every ID, team, priority, band and channel as written".
+  - New: never describe a different action, propose again instead.
+  - New: `checking` → say you are checking, no new yes.
+  - New: `duplicate_open_sr` → say the open SR's ID.
+  - Rest unchanged.
+- Measured effect (gemini-3.8-live, local relay, S01 SR + S02 fix proposals, nothing confirmed):
+
+  | Prompt | Exact read-back heard (client-side matcher) | Notes |
+  |---|---|---|
+  | v4 | 3/4 proposals (+1 run that asked before proposing) | earlier v4 sessions: "5 GHz" vs 2.4/ch 1; "update SR-20004?" vs a new SR |
+  | v5 | **6/6** A/B runs; live pytest 13/15 (S01 and S02, 1 fail each in the first batches) → **19/21** | v5 often says a short paraphrase first, then the exact read-back |
+
+  - Relay-side verdicts after the per-turn fix: 4/4 judged sessions matched.
+  - First relay version: a check at every model `turn_complete` gave false mismatches (partial speech; superseded proposals). Fixed and covered by a test.
+  - pytest 498 passed (incl. emulator); ruff clean.
+  - The T02 replay set was not re-run (v5 changes only the action rules; no tools in the replay set).
+- Human review needed on:
+  - (1) v5 is 19/21, not 21/21: the card (T14) stays the authoritative surface.
+  - (2) The paraphrase-then-verbatim habit adds speech time on each proposal; T22 can measure it.
+  - (3) Live tests leave unconfirmed `pending_actions` documents in Firestore (they never commit). A cleanup script, or a TTL policy on `expires_at`, can be added with T17.

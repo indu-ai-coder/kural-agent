@@ -409,6 +409,7 @@ class ServiceRequestSummary(Lenient):
     sr_id: str
     status: SrStatus
     team: Team
+    service_id: str | None = None  # None = a cabinet-wide SR (decision 49)
     cabinet_id: str | None = None
     summary_en: str
 

@@ -20,6 +20,7 @@ from kural.shared.models import (
     RemoteAction,
     ServiceInfo,
     ServiceRequest,
+    ServiceRequestSummary,
     StockItem,
 )
 
@@ -108,6 +109,14 @@ class FakeSR:
 
     def __init__(self, log: Log, fail: bool = False, timeouts: int = 0, delay: float = 0.0) -> None:
         self.log, self.fail, self.timeouts, self.delay = log, fail, timeouts, delay
+        self.open: list[ServiceRequestSummary] = []  # open SRs the duplicate rule can see
+
+    async def list_open(self, service_id=None, cabinet_id=None):  # noqa: ANN001, ANN201
+        return [
+            o for o in self.open
+            if (service_id is None or o.service_id == service_id)
+            and (cabinet_id is None or o.cabinet_id == cabinet_id)
+        ]  # fmt: skip
 
     async def create(self, req, idempotency_key: str) -> ServiceRequest:  # noqa: ANN001
         self.log.calls.append(("create", req, idempotency_key))
@@ -475,6 +484,53 @@ async def test_a_repeated_identical_propose_returns_the_same_pending_action():
     assert late["confirmation_id"] not in (first["confirmation_id"], other["confirmation_id"])
 
 
+def open_sr(sr_id: str, team: str, service_id: str | None, cabinet_id: str | None):  # noqa: ANN201
+    return ServiceRequestSummary(sr_id=sr_id, status="open", team=team, service_id=service_id,
+                                 cabinet_id=cabinet_id, summary_en="x")  # fmt: skip
+
+
+@pytest.mark.parametrize(
+    ("existing", "payload", "dup"),
+    [
+        # the A2 live run: a cabinet-wide fibre SR is open; a new cabinet-wide one is a duplicate
+        (open_sr("SR-20004", "fibre", None, "CAB-C14"),
+         {**SR_ARGS, "service_id": None, "cabinet_id": "CAB-C14"}, "SR-20004"),
+        # ...and it also covers a service on that cabinet
+        (open_sr("SR-20004", "fibre", None, "CAB-C14"), SR_ARGS, "SR-20004"),
+        # same service, same team
+        (open_sr("SR-20007", "fibre", "SVC-88107", "CAB-C14"), SR_ARGS, "SR-20007"),
+        # another service's fibre SR on the same cabinet is not a duplicate
+        (open_sr("SR-20008", "fibre", "SVC-88108", "CAB-C14"), SR_ARGS, None),
+        # same service, another team is not a duplicate
+        (open_sr("SR-20009", "noc", "SVC-88107", "CAB-C14"), SR_ARGS, None),
+    ],
+)  # fmt: skip
+async def test_a_duplicate_open_sr_is_refused_with_its_id(existing, payload, dup):
+    rig = Rig()
+    rig.guard.sr.open = [existing]
+    out = await rig.propose(payload=payload)
+    if dup is None:
+        assert "confirmation_id" in out
+        return
+    assert out["status"] == "refused" and out["reason"] == "duplicate_open_sr"
+    assert dup in out["detail"] and dup in out["instruction"] and rig.store.items == {}
+
+
+async def test_a_new_proposal_supersedes_the_previous_pending_one():
+    """Decision 48: one pending action = the one on the card; confirm can't reach an old one."""
+    rig = Rig()
+    old = (await rig.propose("remote_fix", FIX_ARGS))["confirmation_id"]
+    new = (await rig.propose("remote_fix", {**FIX_ARGS, "params": {"band": "5", "channel": 40}}))[
+        "confirmation_id"
+    ]
+    assert (await rig.store.get(old)).status == "cancelled"
+    assert (await rig.store.get(new)).status == "pending"
+    cancel = next(e for e in rig.events if e.confirmation_id == old and e.status == "cancelled")
+    assert cancel.reason == "superseded"
+    assert (await rig.confirm(old))["reason"] == "already_decided" and rig.writes() == []
+    assert (await rig.confirm(new))["status"] == "committed"
+
+
 async def test_rate_limit_refuses_propose_and_stores_nothing():
     rig = Rig(max_writes=1)
     cid = (await rig.propose())["confirmation_id"]
@@ -486,15 +542,15 @@ async def test_rate_limit_refuses_propose_and_stores_nothing():
     assert "confirmation_id" in other
 
 
-async def test_expire_stale_expires_only_old_pending_actions():
+async def test_expire_stale_expires_only_actions_past_their_ttl():
     rig = Rig()
-    old = (await rig.propose())["confirmation_id"]
+    cid = (await rig.propose())["confirmation_id"]
     rig.clock.now += timedelta(seconds=100)
-    new = (await rig.propose(payload={**SR_ARGS, "priority": "P2"}))["confirmation_id"]
-    rig.clock.now += timedelta(seconds=30)  # old is 130 s, new is 30 s
+    assert await rig.guard.expire_stale("s1", rig.emit) == 0
+    assert (await rig.store.get(cid)).status == "pending"
+    rig.clock.now += timedelta(seconds=30)  # 130 s > 120 s TTL
     assert await rig.guard.expire_stale("s1", rig.emit) == 1
-    assert (await rig.store.get(old)).status == "expired"
-    assert (await rig.store.get(new)).status == "pending"
+    assert (await rig.store.get(cid)).status == "expired" and rig.statuses()[-1] == "expired"
 
 
 # ------------------------------------------------------------------ the only write path
