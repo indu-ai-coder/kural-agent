@@ -13,7 +13,22 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, field
 
-_TEAMS = ("fibre", "noc", "dth", "cpe")
+# Team names as Kural may say them (English or Tamil script). A match needs the word "team"
+# (English, or the Tamil stem டீம, which also covers டீமிற்கு / டீமுக்கு / டீம்-க்கு) right after
+# it, so "NOC chat" or "பைபர் கேபிள்" (fibre cable) never count as a team (decision 54).
+TEAM_WORDS: dict[str, tuple[str, ...]] = {
+    "fibre": ("fibre", "fiber", "பைபர்", "ஃபைபர்", "பைபர", "ஃபைபர"),
+    "noc": ("noc", "என்ஓசி", "என் ஓ சி", "என்.ஓ.சி.", "என்.ஓ.சி"),
+    "dth": ("dth", "டிடிஎச்", "டி டி எச்", "டி.டி.எச்.", "டி.டி.எச்"),
+    "cpe": ("cpe", "சிபிஇ", "சி பி இ", "சி.பி.இ.", "சி.பி.இ"),
+}
+_EDGE = r"(?<![\w஀-௿])"  # not inside a word (works for Tamil, unlike \b)
+_TEAMS = {
+    team: re.compile(
+        _EDGE + "(?:" + "|".join(re.escape(w) for w in words) + r")\s*-?\s*(?:team|டீம)"
+    )
+    for team, words in TEAM_WORDS.items()
+}
 _ID = re.compile(r"\b(svc|cab|sr|ra)[\s\-]*([a-z]?\d+)\b")
 _PRIORITY = re.compile(r"\bp\s*([1-4])\b")
 _BAND = re.compile(r"\b(2\.4|5)\s*ghz\b")
@@ -43,7 +58,7 @@ def _values(text: str) -> dict[str, set[str]]:
         "target": {i for i in ids if i.startswith(("svc-", "cab-"))},
         "record": {i for i in ids if i.startswith(("sr-", "ra-"))},
         "priority": {f"p{p}" for p in _PRIORITY.findall(t)},
-        "team": {w for w in _TEAMS if re.search(rf"\b{w}\s+team\b", t)},  # not "NOC chat"
+        "team": {team for team, pattern in _TEAMS.items() if pattern.search(t)},
         "band": {f"{b} ghz" for b in _BAND.findall(t)},
         "channel": {f"channel {c}" for c in _CHANNEL.findall(t)},
     }

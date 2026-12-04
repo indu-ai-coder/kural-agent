@@ -851,3 +851,18 @@ How prompts evolved: runtime prompts (`/prompts`) and Claude Code task prompts (
   - (2) **"கரெக்ட்" / "correct" is not an affirmation** in the guard's token list (data-models §4), so a natural yes was refused; adding it is a contract decision.
   - (3) Turn 7 ("ஓகே. இட்ஸ் டன்.") had no client VAD segment at all, so TTFA null (quiet speech); fine, but T22 should count null TTFAs.
   - (4) Not yet shown in this log: sign-out → sign back in (step 4 of the hand check).
+
+### 2026-12-04 20:10 IST · T15 follow-up · Guard: "correct"/"கரெக்ட்" + negations; read-back matcher: Tamil team words (decision 54)
+- Prompt given (excerpt): "Read-back matcher: YES, teach it Tamil team words (e.g. பைபர்/ஃபைபர் டீம், என்ஓசி, டிடிஎச், சிபிஇ + common spellings). Priority and SR/RA IDs stay strict … Guard affirmations: YES, add 'correct' and 'கரெக்ட்' … add negations: not, wrong, incorrect, தப்பு, தவறு … Update contracts/data-models.md §Guard, the code, docs/api.md if affected, and the tests in one commit; log it as a decision."
+- What I (Claude Code) did:
+  - **`guard_tokens.py`:** affirmations + `correct`, `கரெக்ட்`; negations + `not`, `wrong`, `incorrect`, `தப்பு`, `தவறு` (same change, so "not correct" refuses).
+  - **`readback.py`:** a `TEAM_WORDS` table (English + Tamil script, spaced/dotted spellings). A team counts only when followed by "team" or the Tamil stem டீம, which covers டீமிற்கு/டீமுக்கு/டீம்-க்கு; the word boundary is a Tamil-safe lookbehind, not ``. Priority and SR/RA IDs unchanged (strict).
+  - **Contract:** data-models §4 token lists and the read-back note. docs/api.md does not list tokens, so no change there.
+  - **Tests (+30):**
+    - accepted: "correct", "கரெக்ட்", "கரெக்ட், போடுங்க" (token level and full guard → committed);
+    - refused: "not correct", "கரெக்ட் இல்ல", "wrong", "incorrect", "இது தப்பு", "தவறு", "that's wrong, sari" (token level; the first three also at guard level: refused, nothing written, still pending);
+    - read-back: the real T15 transcript ("சர்வீஸ் SVC 88107 க்காக, பைபர் டீமிற்கு ஒரு P2 …") now matches; the same with என்ஓசி டீமிற்கு mismatches (missing fibre, conflict noc); 7 team spellings; "பைபர் கேபிள்" is not a team; P1-for-P2 and an extra SR ID still conflict in Tamil.
+- Key decisions + why: decision 54 (the human's).
+- Changed vs previous version: no prompt changed. live_system_v5 still lists a few example yes words; the guard's list is the authority.
+- Measured effect: pytest 542 passed; ruff clean.
+- Human review needed on: "not" is now a negation word, so phrases like "why not, go ahead" refuse (conservative by design); "தப்பு இல்ல" ("no mistake") also refuses. Add neutral phrases if these show up in T22.

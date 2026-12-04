@@ -67,3 +67,19 @@ def test_lists_are_the_contract_lists() -> None:
     assert {"sari", "podunga", "ok", "சரி", "ஓகே"} <= AFFIRMATIONS
     assert {"venam", "illa", "wait", "வேண்டாம்", "நில்லு"} <= NEGATIONS
     assert not AFFIRMATIONS & NEGATIONS
+
+
+@pytest.mark.parametrize("text", ["correct", "Correct.", "கரெக்ட்", "கரெக்ட், போடுங்க"])
+def test_correct_is_a_yes(text: str) -> None:
+    """T15 live: "கரெக்ட்." was a natural yes but the guard refused it (decision 54)."""
+    assert check(text).passed
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["not correct", "கரெக்ட் இல்ல", "wrong", "incorrect", "இது தப்பு", "தவறு", "that's wrong, sari"],
+)
+def test_not_correct_and_wrong_are_refused(text: str) -> None:
+    """With "correct" an affirmation, "not correct" must not pass: not/wrong/incorrect/தப்பு/தவறு."""
+    result = check(text)
+    assert not result.passed and result.reason == "negation"

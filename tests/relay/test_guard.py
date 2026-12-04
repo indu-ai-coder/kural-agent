@@ -261,11 +261,24 @@ async def test_reprovision_readback_always_warns_about_two_minutes_offline():
     assert "offline for about 2 minutes" in out["readback_text"]
 
 
-@pytest.mark.parametrize("text", ["சரி", "ஓகே", "problem illa, podunga", "ok confirm", "Seri seri"])
+@pytest.mark.parametrize(
+    "text",
+    ["சரி", "ஓகே", "problem illa, podunga", "ok confirm", "Seri seri", "correct", "கரெக்ட்",
+     "கரெக்ட், போடுங்க"],
+)  # fmt: skip
 async def test_explicit_yes_variants_commit(text):
     rig = Rig()
     cid = (await rig.propose())["confirmation_id"]
     assert (await rig.confirm(cid, text=text))["status"] == "committed"
+
+
+@pytest.mark.parametrize("text", ["not correct", "கரெக்ட் இல்ல", "wrong"])
+async def test_not_correct_or_wrong_is_refused_and_writes_nothing(text):
+    rig = Rig()
+    cid = (await rig.propose(turn=3))["confirmation_id"]
+    out = await rig.confirm(cid, text=text, turn=4)
+    assert out["status"] == "refused" and out["reason"] == "no_explicit_confirmation"
+    assert rig.writes() == [] and (await rig.store.get(cid)).status == "pending"
 
 
 async def test_ui_tap_commits_in_the_same_turn_without_a_transcript():

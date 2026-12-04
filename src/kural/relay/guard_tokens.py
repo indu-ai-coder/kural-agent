@@ -17,10 +17,13 @@ AFFIRMATIONS = frozenset({
     "sari", "seri", "sariyaa", "aamaa", "aama", "aamam", "ok", "okay", "okey", "confirm",
     "confirmed", "yes", "yeah", "podunga", "podu", "pannunga", "pannu", "done", "go",
     "சரி", "ஆமா", "ஆமாம்", "ஓகே", "பண்ணுங்க", "போடுங்க",
+    "correct", "கரெக்ட்",  # decision 54 (T15 live: "கரெக்ட்." was a natural yes)
 })  # fmt: skip
 NEGATIONS = frozenset({
     "venam", "vendam", "vendaam", "venaam", "illa", "illai", "no", "nope", "wait", "cancel",
     "stop", "hold", "வேண்டாம்", "வேணாம்", "இல்லை", "இல்ல", "நில்லு",
+    # decision 54: with "correct" a yes, "not correct" / "wrong" must refuse
+    "not", "wrong", "incorrect", "தப்பு", "தவறு",
 })  # fmt: skip
 NEUTRAL_PHRASES = (
     "problem illa", "problem illai", "prachanai illa", "parava illa", "paravaillai",
