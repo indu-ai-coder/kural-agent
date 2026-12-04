@@ -786,4 +786,8 @@ How prompts evolved: runtime prompts (`/prompts`) and Claude Code task prompts (
 - Notes (no change now):
   - **For T22:** turn 6 had client TTFA 7151 ms but `relay_first_audio_ms` 93. `METRICS_SPEECH_PEAK` = 1000 probably counts background noise (mic about −41 dBFS in a quiet room) as speech; check it with a noisy mic, and consider preferring the client's `vad_end` on the relay.
   - **For later (model/prompt behaviour):** in turn 4 Kural spoke the same answer twice, once after each set of tool calls (two `turn_complete`s with the same text). Log it; no change in T14.
-- Human review needed on: whether playback stopped at once on interruption (the hand check left this open); the new log line now shows the flush time.
+- Second live check (14 turns, Tamil/Tanglish/English):
+  - **Barge-in PASS:** turn 11 → "barge-in: turn 11 playback flushed 0.2 ms after interrupted" (target < 100 ms), and the reply was cut mid-sentence; "ஸ்டாப்." → "சரி, நிறுத்திட்டேன்."
+  - One `vad_end` per turn; TTFA 1.0–2.3 s normal, 4.5 s and 10.3 s with tools (laptop).
+  - **Regression found and fixed:** the barge-in word "ஸ்டாப்." measured only 140 ms through echo cancellation, became a blip, and turn 12 got `ttfa_ms: null`. Blips are now kept as a last resort: the latest real segment the relay heard, else the latest *transcribed* blip, else the latest real segment. A test replays turn 12 (TTFA 2007 ms); turn 4's untranscribed cough is still ignored.
+  - Web lint, 41 tests and build pass.

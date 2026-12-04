@@ -117,7 +117,8 @@ async function startSession(page: Page, idToken: string): Promise<() => Promise<
       if (ev?.type === "speech_start") relay.speechStarted(ev.t);
       if (ev?.type === "speech_end") relay.speechEnded(ev.t, ev.start);
       if (ev?.type === "blip") {
-        logEvent(page, { client: `vad blip ignored (${Math.round(ev.t - ev.start)} ms)` });
+        relay.blipEnded(ev.t, ev.start); // used only if the relay transcribed it
+        logEvent(page, { client: `vad blip (${Math.round(ev.t - ev.start)} ms): counts only if transcribed` });
       } else if (ev) {
         logEvent(page, { client: `vad ${ev.type} at ${Math.round(ev.t)} ms (local, not sent)` });
       }

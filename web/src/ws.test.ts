@@ -173,6 +173,7 @@ describe("RelayClient", () => {
         const ev = vad.push(frame, t);
         if (ev?.type === "speech_start") client.speechStarted(ev.t);
         if (ev?.type === "speech_end") client.speechEnded(ev.t, ev.start);
+        if (ev?.type === "blip") client.blipEnded(ev.t, ev.start);
       }
     };
     play(quiet, 25); // 0.5 s room
@@ -185,6 +186,24 @@ describe("RelayClient", () => {
     const sent = socket.json().slice(1);
     expect(sent.filter((m) => m["type"] === "vad_end")).toEqual([{ type: "vad_end", t_client_ms: 3100 }]);
     expect(sent.at(-1)).toEqual({ type: "playback_started", turn_id: 4, t_client_ms: 9500, ttfa_ms: 6400 });
+  });
+
+  it("a short word the relay transcribed still gives a TTFA (T14 live turn 12: 'Stop.' = 140 ms)", () => {
+    const socket = new FakeSocket();
+    let clock = 0;
+    const client = new RelayClient({ url: "x", player: new FakePlayer(), createSocket: () => socket, now: () => clock });
+    client.connect("t");
+    socket.open();
+    socket.relay({ type: "ready", session_id: "s1" });
+    client.speechStarted(169_551);
+    client.blipEnded(169_691, 169_551); // through echo cancellation while Kural spoke
+    clock = 170_000;
+    socket.relay({ type: "transcript", turn_id: 12, role: "user", text: "ஸ்டாப்.", final: false });
+    client.playbackStarted(12, 171_698);
+    expect(socket.json().slice(1)).toEqual([
+      { type: "vad_end", t_client_ms: 169_691 },
+      { type: "playback_started", turn_id: 12, t_client_ms: 171_698, ttfa_ms: 2007 },
+    ]);
   });
 
   it("logs how long the barge-in flush took after interrupted", () => {

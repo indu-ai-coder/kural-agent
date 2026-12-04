@@ -57,7 +57,7 @@ export class RelayClient {
   private readonly createSocket: (url: string) => WebSocketLike;
   private readonly now: () => number;
   /** Speech segments since the last reply (client clock). */
-  private segments: { start: number; end: number }[] = [];
+  private segments: { start: number; end: number; blip: boolean }[] = [];
   private speechStartMs: number | null = null;
   /** When the relay last sent a partial user transcript: the server heard speech then. */
   private lastHeardMs: number | null = null;
@@ -135,19 +135,32 @@ export class RelayClient {
    * here); it is judged when the reply starts.
    */
   speechEnded(tClientMs: number, startMs?: number): void {
-    this.segments.push({ start: startMs ?? this.speechStartMs ?? tClientMs, end: tClientMs });
+    this.segments.push({ start: startMs ?? this.speechStartMs ?? tClientMs, end: tClientMs, blip: false });
     this.speechStartMs = null;
     this.pendingTextAtMs = null;
   }
 
   /**
-   * The end of the speech this reply answers: the latest segment the relay actually heard
-   * (a partial user transcript arrived after it began). A cough or click while waiting for
-   * the reply is never transcribed, so it can't shorten the TTFA. No heard segment → latest.
+   * A segment shorter than VAD.MIN_SEGMENT_MS: kept only as a last resort. A word said over
+   * Kural ("Stop.") can measure ~140 ms through echo cancellation and still be the turn.
+   */
+  blipEnded(tClientMs: number, startMs: number): void {
+    this.segments.push({ start: startMs, end: tClientMs, blip: true });
+    this.speechStartMs = null;
+  }
+
+  /**
+   * The end of the speech this reply answers, in order of preference:
+   * 1. the latest real segment the relay heard (a partial user transcript arrived after it
+   *    began): a cough while waiting is never transcribed, so it can't shorten the TTFA;
+   * 2. the latest blip the relay heard (a short word like "Stop." said over Kural);
+   * 3. the latest real segment.
    */
   private turnSpeechEnd(): number | null {
-    const heard = this.segments.filter((s) => this.lastHeardMs !== null && s.start <= this.lastHeardMs);
-    return (heard.at(-1) ?? this.segments.at(-1))?.end ?? null;
+    const heard = (s: { start: number }) => this.lastHeardMs !== null && s.start <= this.lastHeardMs;
+    const real = this.segments.filter((s) => !s.blip);
+    const pick = real.filter(heard).at(-1) ?? this.segments.filter((s) => s.blip && heard(s)).at(-1) ?? real.at(-1);
+    return pick?.end ?? null;
   }
 
   /** The player started the first chunk of `turnId`: send vad_end + playback_started once. */
