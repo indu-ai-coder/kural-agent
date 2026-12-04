@@ -83,3 +83,20 @@ def test_not_correct_and_wrong_are_refused(text: str) -> None:
     """With "correct" an affirmation, "not correct" must not pass: not/wrong/incorrect/தப்பு/தவறு."""
     result = check(text)
     assert not result.passed and result.reason == "negation"
+
+
+@pytest.mark.parametrize("text", ["யா, கன்ஃபார்ம் பண்ணலாம்", "எஸ். கன்ஃபார்ம்.", "எஸ்."])
+def test_tamil_script_english_yes_passes(text: str) -> None:
+    """T18 cloud: real transcripts once refused; English yes in Tamil script (decision 61)."""
+    assert check(text).passed, check(text)
+
+
+@pytest.mark.parametrize("text", ["நோ, வெயிட்", "கன்ஃபார்ம் பண்ண வேண்டாம்", "நாட் கரெக்ட்"])
+def test_tamil_script_english_negation_refuses(text: str) -> None:
+    """Any negation still wins, including Tamil-script "no"/"wait"/"not" (decision 61)."""
+    result = check(text)
+    assert not result.passed and result.reason == "negation"
+
+
+def test_t18_accepted_transcripts_still_pass() -> None:
+    assert check("ஓகே. கன்ஃபார்ம்.").passed and check("ஓகே.").passed
