@@ -313,3 +313,28 @@ async def test_firestore_turn_store_on_the_emulator(ops_db):
     await FirestoreTurnStore(ops_db).write("s9", doc)
     snap = await ops_db.collection("turns").document("s9_0007").get()
     assert snap.exists and snap.to_dict()["grounded"] and snap.to_dict()["cost_est_usd"] == 0.0012
+
+
+async def test_a_turn_without_vad_end_gets_no_ttfa_from_the_previous_turn():
+    """T14 live turns 11/12: turn 12 sent no vad_end (ttfa_ms null) but the relay reported
+    6657 ms = turn 12's playback (171697.9) - turn 11's vad_end (165040.9)."""
+    from kural.relay.metrics import TurnSnapshot, TurnTracker
+
+    def snapshot() -> TurnSnapshot:
+        return TurnSnapshot(user_text="", spoken="", lang=None, citations=[], readback=None)
+
+    async def send(_msg) -> None:  # noqa: ANN001
+        return None
+
+    tracker = TurnTracker(CFG, "s1", None, send, snapshot)
+    tracker.start(11)
+    tracker.vad_end(165_040.9)
+    tracker.playback_started(11, 166_609.1, None)
+    assert tracker.rec is not None and tracker.rec.client_ttfa_ms == 1568.2
+    tracker.start(12)  # the barge-in "Stop." turn: the client had no vad_end for it
+    tracker.playback_started(12, 171_697.9, None)
+    assert tracker.rec is not None and tracker.rec.client_ttfa_ms is None
+    tracker.vad_end(171_000.0)  # a vad_end that does belong to turn 12 still counts
+    tracker.playback_started(12, 171_697.9, None)
+    assert tracker.rec.client_ttfa_ms == 697.9
+    await tracker.flush()  # turn 11's publish ran; nothing left pending

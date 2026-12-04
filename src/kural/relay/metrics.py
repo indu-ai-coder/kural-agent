@@ -345,13 +345,18 @@ class TurnTracker:
         self.user_input()
 
     def playback_started(self, turn_id: int, t_client_ms: float, ttfa_ms: float | None) -> None:
+        """Merge the client TTFA. A vad_end is consumed by the next playback_started, used or
+        not: a turn without its own vad_end must not be timed from the previous turn's
+        (T14 live, turn 12: 6657 ms from turn 11's vad_end). An early vad_end (sent before the
+        relay opened the turn) still waits for its playback."""
+        vad_end, self._vad_end_client_ms = self._vad_end_client_ms, None
         rec = self.rec
         if rec is None or rec.turn != turn_id or rec.closed or rec.client_ttfa_ms is not None:
             return
         if ttfa_ms is not None:
             rec.client_ttfa_ms = round(ttfa_ms, 1)
-        elif self._vad_end_client_ms is not None and t_client_ms >= self._vad_end_client_ms:
-            rec.client_ttfa_ms = round(t_client_ms - self._vad_end_client_ms, 1)
+        elif vad_end is not None and t_client_ms >= vad_end:
+            rec.client_ttfa_ms = round(t_client_ms - vad_end, 1)
 
     def start(self, turn: int) -> None:
         """A new user turn: close the previous one first."""

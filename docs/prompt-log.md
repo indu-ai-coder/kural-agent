@@ -791,3 +791,20 @@ How prompts evolved: runtime prompts (`/prompts`) and Claude Code task prompts (
   - One `vad_end` per turn; TTFA 1.0–2.3 s normal, 4.5 s and 10.3 s with tools (laptop).
   - **Regression found and fixed:** the barge-in word "ஸ்டாப்." measured only 140 ms through echo cancellation, became a blip, and turn 12 got `ttfa_ms: null`. Blips are now kept as a last resort: the latest real segment the relay heard, else the latest *transcribed* blip, else the latest real segment. A test replays turn 12 (TTFA 2007 ms); turn 4's untranscribed cough is still ignored.
   - Web lint, 41 tests and build pass.
+
+### 2026-12-04 19:50 IST · T13/T14 fixes before T15 · stale vad_end on the relay; short barge-in words on the web
+- Prompt given (excerpt): "Relay bug (metrics.py, T13): TurnTracker keeps _vad_end_client_ms across turns. In turn 12 the client sent no vad_end (playback_started ttfa_ms=null), but the relay reported ttfa_ms 6657 … Add a test that reproduces this exact case. Web VAD: the short real word 'ஸ்டாப்.' (~140 ms, a barge-in) was dropped as a blip … Add a test. Log these for later, no change now …"
+- What I (Claude Code) did:
+  - **Relay:** a client `vad_end` is now consumed by the next `playback_started`, whether used or not, so a turn without its own `vad_end` gets `ttfa_ms` null instead of being timed from the previous turn.
+    - I first cleared it at turn start, but an existing test showed that a client may legitimately send `vad_end` before the relay opens the turn (transcription lag), so consume-once is the robust rule.
+    - Test `test_a_turn_without_vad_end_gets_no_ttfa_from_the_previous_turn` replays the live numbers (turn 11: 165040.9 → 166609.1 = 1568.2; turn 12: 171697.9 with no vad_end → null, was 6657).
+  - **Web:** already fixed in c9b260a, matching the human's first option. A transcribed blip is the fallback: latest real segment the relay heard, else the latest transcribed blip, else the latest real segment. The test replays turn 12 ("ஸ்டாப்.", 140 ms → vad_end 169691, TTFA 2007 ms); untranscribed noise (the turn-4 cough) is still ignored.
+- Key decisions + why: consume-once instead of clearing at turn start (keeps an early vad_end valid).
+- Changed vs previous version: no prompt changed.
+- Measured effect: pytest 514 passed; ruff clean; web lint, 41 tests and build pass.
+- Logged for later (no change now):
+  - (a) The filler "ம்ம்." got an English reply ("I'm here if you have any other questions.") in a Tamil conversation (T14 run 2, turn 9): language choice for non-lexical input.
+  - (b) `relay_first_audio_ms` is 0–94 ms in several turns: `METRICS_SPEECH_PEAK` = 1000 counts −41 dBFS room noise as speech (T22).
+  - (c) Turn 4 tool time 11.9 s from the laptop (Firestore/ops-mock round trips): re-measure on Cloud Run in T18.
+  - (d) The full pytest run took 31 min once (514 passed; normally ~20 s). The "hangs" seen since T12 are extreme slowdowns on Firestore-emulator tests, not deadlocks; investigate with `--durations` (T17/CI should set a per-test timeout).
+- Incident: while cleaning up after the slow run I killed the human's own Firestore emulator on localhost:8085 (it matched my process filter) and restarted it with `gcloud emulators firestore start --host-port=localhost:8085`. It is a fresh in-memory instance (previous contents lost). From now on I filter test processes by PID/port, not by command name.
