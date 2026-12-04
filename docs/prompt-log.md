@@ -737,3 +737,34 @@ How prompts evolved: runtime prompts (`/prompts`) and Claude Code task prompts (
   - (3) `METRICS_SPEECH_PEAK` (1000) should be checked against a real noisy mic in T14/T22.
   - (4) The CLI still sends its follow-up after a short acknowledgement in typed mode (turn 1 above); `src/kural/eval/ws_client.py` handles this for T22.
   - (5) The intermittent emulator-test hang: run with `-o faulthandler_timeout=60` to capture a stack when it recurs; CI (Cloud Build) should give each emulator test a timeout.
+
+### 2026-12-04 18:49 IST · T14 · Web client audio core (mic → relay → speaker, barge-in, TTFA)
+- Prompt given (excerpt): "Start task T14 (C-1, web client audio core) … capture-worklet.ts … capture.ts … player.ts (flush() stops every scheduled buffer at once; report the first chunk played) … vad.ts (energy VAD, thresholds in one constants block) … ws.ts (no audio before ready; typed events; vad_end and playback_started once per turn; interrupted → player.flush() within 100 ms; latest resume_update; close codes readable) … minimal page … action card stub (exact readback_text; only the latest pending) … dev-only ID token input … Ask me before adding any npm dependency."
+- What I (Claude Code) did (web/ only; no new npm dependency):
+  - **`audio/pcm.ts`** (pure, shared by the worklet and tests): a streaming linear-interpolation `Resampler` (state kept across 128-sample blocks), `floatToPcm16` (clamped, little-endian via DataView), `pcm16ToFloat`, and a `Framer` (exact 640-byte / 20 ms frames).
+  - **`audio/capture-worklet.ts`:** the AudioWorkletProcessor, built separately by Vite (`?worker&url`, a self-contained 1.4 kB IIFE).
+  - **`audio/capture.ts`:** getUserMedia with echo cancellation, noise suppression and auto-gain; streams always.
+  - **`audio/vad.ts`:** an energy VAD with one `VAD` constants block and an adaptive noise floor.
+  - **`audio/player.ts`:** a 24 kHz queue on one AudioContext; synchronous `flush()`; `interrupt(turn)` drops that turn's late audio; first chunk per turn reported on the performance clock (lead + outputLatency).
+  - **`protocol.ts`:** types for every message in `contracts/ws-protocol.schema.json`, plus a parity test that compares the relay event list with the schema; readable close codes.
+  - **`ws.ts` `RelayClient`:** `start` first; no audio before `ready`; typed `on()`; model audio to the current turn; `interrupted` → player first; latest resume handle; `vad_end` + `playback_started` once per turn; the token is used once and the `onopen` closure is dropped; an `onSend` hook that never sees `start`.
+  - **`ui.ts`:** the action-card rules (pending replaces; superseded removes; refused/checking add notes; final states disable buttons) and the latency line.
+  - **`main.ts`:** the page (Start/Stop, status, dev-only token field, typed text, latency line, Mic diagnostics, action card, raw event log). Removed the T00 placeholder test; `resolveJsonModule` on for the schema import.
+  - **Tests:** 37 vitest tests (resampler length and values, PCM16 clamping and byte order, frame size, VAD thresholds and timing, player flush/interrupt/first-play with a fake AudioContext, ws ordering/once-per-turn/close codes/token, card rules, schema parity).
+- Found on the way:
+  - Vitest fails from Git Bash on Windows (MSYS path → two copies of vitest: "reading 'config'"); fine from PowerShell. Run web tools from PowerShell.
+  - `@types/node` is not installed, so the parity test imports the schema JSON instead of reading it with `node:fs` (no new dependency).
+- Live check with the human (Chrome, local relay on live_system_v5, real Firestore), 6 turns:
+  - Spoken replies every turn; turn 4 gave a grounded answer (−31.2 dBm LOS, CAB-C14 splitter alarm).
+  - Barge-in: `interrupted` at turn 1 and playback stopped.
+  - `vad_end` + `playback_started` sent once in every turn; one `latency` event per turn with a client TTFA: 1.7 / 1.0 / 6.8 (tools) / 0.7→**6.4** / 1.0 / 7.2 s.
+  - **Bug found and fixed:** in turn 4 a 180 ms blip while the tools ran became "the end of speech" (0.7 s instead of 6.4 s). The client now keeps speech segments and uses the latest one the relay transcribed; a test replays that exact timeline.
+  - Mic noise floor about −41 dBFS in a quiet room.
+- Key decisions + why: decision 51.
+- Changed vs previous version: no prompt changed; docs/api.md §1 describes the web client's vad_end/playback_started behaviour.
+- Measured effect: web lint/test/build pass (37 tests); pytest 513 passed; ruff clean. Live TTFA 0.98–1.7 s for answers without tools, 6–7 s with tools from the laptop (T18 re-measures on Cloud Run).
+- Human review needed on / follow-ups:
+  - (1) **Relay hop is wrong with a real mic** (16–125 ms): auto-gain room noise passes `METRICS_SPEECH_PEAK` = 1000, so the relay thinks you spoke until the reply. Relay follow-up: prefer the client's `vad_end` when present and raise the threshold (not done here: T14 must not touch src/kural/relay).
+  - (2) **Spoken service IDs are misheard** ("SBC 88107", "S17718", "My face logo"). A follow-up could read the ID back digit by digit before tools, and/or normalise "SBC/SVG/SBS" → SVC in `ids.py`.
+  - (3) Turn 6 took 7.2 s with no tool call (Live thinking time); T22 should track it.
+  - (4) Confirm by ear that barge-in cut the audio immediately (the event arrived; the flush is synchronous).
