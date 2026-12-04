@@ -765,6 +765,6 @@ How prompts evolved: runtime prompts (`/prompts`) and Claude Code task prompts (
 - Measured effect: web lint/test/build pass (37 tests); pytest 513 passed; ruff clean. Live TTFA 0.98–1.7 s for answers without tools, 6–7 s with tools from the laptop (T18 re-measures on Cloud Run).
 - Human review needed on / follow-ups:
   - (1) **Relay hop is wrong with a real mic** (16–125 ms): auto-gain room noise passes `METRICS_SPEECH_PEAK` = 1000, so the relay thinks you spoke until the reply. Relay follow-up: prefer the client's `vad_end` when present and raise the threshold (not done here: T14 must not touch src/kural/relay).
-  - (2) **Spoken service IDs are misheard** ("SBC 88107", "S17718", "My face logo"). A follow-up could read the ID back digit by digit before tools, and/or normalise "SBC/SVG/SBS" → SVC in `ids.py`.
+  - (2) ~~Spoken service IDs are misheard~~ **Corrected by the human:** the wrong IDs were deliberate test inputs, not recognition errors. Turn 3 shows the not-found path working live: an unknown ID → `get_service`/`run_diagnostics` returned not_found → "That service ID was not found. Could you please repeat the ID again?" (no invented data).
   - (3) Turn 6 took 7.2 s with no tool call (Live thinking time); T22 should track it.
   - (4) Confirm by ear that barge-in cut the audio immediately (the event arrived; the flush is synchronous).
