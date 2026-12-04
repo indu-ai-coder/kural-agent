@@ -31,6 +31,7 @@ from kural.relay.lang_tag import tag
 from kural.relay.metrics import MetricsConfig, TurnSnapshot, TurnStore, TurnTracker
 from kural.relay.readback import ReadbackCheck, check_readback
 from kural.relay.session_store import SessionStore
+from kural.relay.tool_dedupe import ReadCallCache
 from kural.relay.tools import ToolDispatcher, TurnContext, tool_name
 from kural.shared.models import (
     ErrorMsg,
@@ -134,6 +135,7 @@ class LiveSessionManager:
         self._queue: asyncio.Queue[tuple[str, Any]] = asyncio.Queue(maxsize=QUEUE_FRAMES)
         self._go_away_deadline: float | None = None
         self._tool_tasks: dict[str, asyncio.Task] = {}
+        self._reads = ReadCallCache()  # repeated read-only calls in a turn (decision 60)
         self._turn_ctx: TurnContext | None = None
         # T13: one latency event + one turns doc per user turn; session stats at close
         self.metrics = TurnTracker(metrics or MetricsConfig(), session_id, turns, self._send,
@@ -348,7 +350,10 @@ class LiveSessionManager:
         await self._send(ToolMsg(turn_id=ctx.turn, name=name, status="started"))
         t0 = time.perf_counter()
         try:
-            result = await self.dispatcher.handle(name, dict(call.args or {}), ctx)
+            args = dict(call.args or {})
+            result = await self._reads.run(
+                ctx.turn, name, args, lambda: self.dispatcher.handle(name, args, ctx)
+            )
         except Exception:  # the dispatcher should never raise; never break the loop
             log.exception("tool failed", extra={"session_id": self.session_id, "tool": name})
             result = {"error": "tool_failed", "instruction": "Apologise briefly; offer to retry."}
@@ -467,6 +472,9 @@ class LiveSessionManager:
 
     async def _send(self, msg: BaseModel) -> None:
         self.metrics.observe(msg)
+        committed = getattr(msg, "status", None) == "committed"
+        if getattr(msg, "type", None) == "action_update" and committed:
+            self._reads.clear()  # a write committed (post_check ran): re-read fresh state
         await self.sink.send_json(msg)
 
 

@@ -379,3 +379,47 @@ async def test_the_read_back_is_judged_once_per_user_turn_against_the_latest_pro
     await finish(mgr, task)
     (check,) = mgr.readback_checks
     assert check.matched, check
+
+
+# ------------------------------------------------------------------ repeated read-only calls
+class CountingDiagnostics:
+    """run_diagnostics returns the run number (a stand-in for line state)."""
+
+    def __init__(self) -> None:
+        self.runs = 0
+
+    async def handle(self, name, args, ctx):  # noqa: ANN001
+        self.runs += 1
+        return {"tool": name, "run": self.runs}
+
+
+async def test_a_repeated_read_only_call_is_answered_from_the_first_and_a_commit_resets_it():
+    from kural.shared.models import ActionUpdateMsg
+
+    committed = []
+    live = FakeLiveSession(
+        [
+            user_says("88107"),
+            tool_call("run_diagnostics", "fc-1", service_id="SVC-88107", scope="line"),
+            WaitFor(lambda s: len(s.tool_responses) >= 1),
+            tool_call("run_diagnostics", "fc-2", service_id="SVC-88107", scope="line"),
+            WaitFor(lambda s: len(s.tool_responses) >= 2),
+            WaitFor(lambda s: bool(committed)),  # e.g. a remote fix confirmed by the button
+            tool_call("run_diagnostics", "fc-3", service_id="SVC-88107", scope="line"),
+        ]
+    )
+    diag = CountingDiagnostics()
+    mgr, sink, _ = await make(FakeConnect(live), diag)
+    task = asyncio.create_task(mgr.run())
+    await until(lambda: len(live.tool_responses) >= 2)
+    await mgr._send(
+        ActionUpdateMsg(confirmation_id="ca_1", action_type="remote_fix", status="committed")
+    )
+    committed.append(True)
+    await until(lambda: len(live.tool_responses) >= 3)
+    await finish(mgr, task)
+    first, repeat, after_fix = (r.response for r in live.tool_responses)
+    assert diag.runs == 2  # the repeat did not run again; the post-commit call did
+    assert first == {"tool": "run_diagnostics", "run": 1}
+    assert repeat["run"] == 1 and repeat["duplicate_call"] is True
+    assert after_fix == {"tool": "run_diagnostics", "run": 2}  # fresh, not the pre-fix result
