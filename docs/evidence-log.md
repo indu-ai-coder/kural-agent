@@ -47,3 +47,5 @@ Screenshot naming: `docs/screenshots/E<nn>-<short-name>.png`
 | 41 | Day 3 | Claude Code · T14 | Browser test page: speaking gets a spoken reply; the event log shows `interrupted` (barge-in) and one `latency` event per turn with the client TTFA; Mic line (dBFS, VAD state) | Screenshot of http://localhost:5173 after a 3–4 turn session | To capture |
 | 42 | Day 3 | Claude Code · T14 | Action-card stub with the guard's exact read-back and Confirm/Cancel | Screenshot after "Fibre team-ku P1 SR raise pannunga" | To capture |
 | 43 | Day 3 | Claude Code · T14 | Barge-in timing in the event log: `barge-in: turn N playback flushed X ms after interrupted` (target < 100 ms) | Screenshot of the event log right after talking over Kural | To capture |
+| 44 | Day 3 | Claude Code · T15 | Sign-in screen with the "How to try" box (what Kural is, allow the mic, 3 sample lines, type instead, fictional data) | Screenshot of http://localhost:5173 signed out | To capture |
+| 45 | Day 3 | Claude Code · T15 | Signed-in main screen ("Signed in as …", Start, typed box) and a spoken reply | Screenshot after sign-in + one turn | To capture |

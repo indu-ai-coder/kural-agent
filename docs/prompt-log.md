@@ -808,3 +808,46 @@ How prompts evolved: runtime prompts (`/prompts`) and Claude Code task prompts (
   - (c) Turn 4 tool time 11.9 s from the laptop (Firestore/ops-mock round trips): re-measure on Cloud Run in T18.
   - (d) The full pytest run took 31 min once (514 passed; normally ~20 s). The "hangs" seen since T12 are extreme slowdowns on Firestore-emulator tests, not deadlocks; investigate with `--durations` (T17/CI should set a per-test timeout).
 - Incident: while cleaning up after the slow run I killed the human's own Firestore emulator on localhost:8085 (it matched my process filter) and restarted it with `gcloud emulators firestore start --host-port=localhost:8085`. It is a fresh in-memory instance (previous contents lost). From now on I filter test processes by PID/port, not by command name.
+
+### 2026-12-04 20:04 IST · T15 · Firebase Auth sign-in (Google, any account), How-to-try box, typed-only mode
+- Prompt given (excerpt): "Start task T15 (C-2, Firebase Auth sign-in) … firebase.ts … auth.ts (signInWithPopup, sign-out, onAuthStateChanged, getIdToken) … Gate the app … fresh ID token on each connect and reconnect; 4401 → getIdToken(true) and retry once; then back to sign-in … Remove the dev-only ID token field … The firebase npm package is approved." Mid-task addition: "Any Google account must be able to sign in … a short 'How to try' box … typed-text input must work without a mic … Cost guard: say what limits exist today … Propose (don't build yet) a per-user daily session cap for T21-lite."
+- What I (Claude Code) did (web/ only; one new dependency, `firebase` 13.4.0, approved):
+  - `firebase.ts`: options only from `VITE_FIREBASE_*`, with an error naming every missing variable.
+  - `auth.ts`: an `AuthPort` over the SDK (Google popup with `prompt: select_account`, sign-out, `onChange`, `idToken(force)`); optional Auth emulator only in dev via `VITE_FIREBASE_AUTH_EMULATOR_HOST` (added to `web/.env.example` and CLAUDE.md).
+  - `session.ts` `AuthedSession`: a fresh token on every connect/reconnect; on 4401 one forced refresh + retry (the budget resets at `ready`); a second 4401 → sign out + "Please sign in again"; Stop ends without retries.
+  - `main.ts`: sign-in screen → main screen ("Signed in as …" on screen only, Sign out); no Start while signed out; the dev token field is removed.
+    - **How to try** box on both screens: what Kural is, allow the mic, 3 sample lines, type instead, fictional data.
+    - **No mic / permission denied** → "Mic: not available. Type your questions…", and the session stays usable through typed `text`.
+    - The mic is not restarted after a 4401 retry.
+  - `index.html`: description and minimal CSS.
+  - **Tests:** 49 vitest tests (+8):
+    - signed out → start blocked, nothing connects;
+    - `start` carries the getIdToken token;
+    - 4401 → exactly one forced refresh + one retry, then sign-in;
+    - a 4401 after `ready` gets its own retry;
+    - other closes are reported, not retried;
+    - no token text in the event log;
+    - `firebaseOptions` names missing variables;
+    - the How-to-try content.
+- Key decisions + why: decision 53. No account restriction: the relay already accepts any valid token for the project, and reviewers we don't know must be able to sign in.
+- Changed vs previous version: no prompt changed. docs/api.md §1 documents the client auth flow.
+- Measured effect: web lint, 49 tests and build pass (bundle 115 kB, 36 kB gzipped, with Firebase Auth); pytest 514 passed; ruff clean.
+- **Live check** (Chrome, relay verifying real Google tokens, no emulator): signed in with Google; 12 turns in Tamil/English, including a full SR flow:
+  - patch cord → van stock → diagnostics still LOS → proposal card "Raise a P2 service request to the fibre team for service SVC-88107 …";
+  - "கரெக்ட்." refused by the guard;
+  - "ஆமாம்." → committed SR-20001, spoken.
+- **Cost guard (today):**
+  - `MAX_WRITES_PER_SESSION` = 5 committed writes per session (guard), and `PENDING_ACTION_TTL_S` = 120.
+  - Close code **4429 is documented in docs/api.md but not implemented**: nothing limits sessions, minutes or users.
+  - Live sessions continue across `go_away` by resumption, so a session can run indefinitely.
+  - Per-turn cost grows with the conversation (T13: ~0.2 → 2.5 US cents per turn).
+- **Proposal for T21-lite (not built):**
+  - A per-user daily cap, checked by the relay after token verification and before opening Live: a Firestore doc `usage/{uid_hash}_{YYYYMMDD}` with `sessions` and `seconds`, incremented in a transaction.
+  - Over `MAX_SESSIONS_PER_USER_PER_DAY` (e.g. 10) or `MAX_SECONDS_PER_USER_PER_DAY` (e.g. 1800) → close **4429** with a readable message.
+  - Plus a per-session hard stop at `MAX_SESSION_SECONDS` (e.g. 600), and a global kill switch `RELAY_ACCEPT_SESSIONS=false`.
+  - New config in Settings/.env.example; tests on the emulator.
+- Human review needed on / follow-ups (no change now):
+  - (1) **False read-back mismatch:** Kural said the proposal in Tamil ("பைபர் டீமிற்கு ஒரு P2 சர்வீஸ் ரிக்வஸ்ட்") with the right values, but `readback.py` only knows "fibre team". Teach the matcher Tamil team words (பைபர்/ஃபைபர் டீம் → fibre, …), or keep insisting on a verbatim English read-back.
+  - (2) **"கரெக்ட்" / "correct" is not an affirmation** in the guard's token list (data-models §4), so a natural yes was refused; adding it is a contract decision.
+  - (3) Turn 7 ("ஓகே. இட்ஸ் டன்.") had no client VAD segment at all, so TTFA null (quiet speech); fine, but T22 should count null TTFAs.
+  - (4) Not yet shown in this log: sign-out → sign back in (step 4 of the hand check).
