@@ -21,7 +21,16 @@ Schema: `contracts/ws-protocol.schema.json`
 
 **Typed fallback:** a `text` message starts a new user turn; its text is used as that turn's user transcript (for the guard and metrics), exactly like a final voice transcript.
 
-**Latency (TTFA)** is measured **on the client**: `playback_started.t_client_ms − vad_end.t_client_ms` for the same turn. The client sends both to the relay, which merges them with server hop timings into the `latency` event and the `turns` doc.
+**Latency (TTFA)** is measured **on the client**: `playback_started.t_client_ms − vad_end.t_client_ms` for the same turn (the client may also send `ttfa_ms` itself, which then wins). The client sends both to the relay, which merges them with server hop timings into the `latency` event and the `turns` doc.
+
+**Per-turn metrics (T13, decision 50).** Exactly one `latency` event and one `turns` doc per **user** turn. A turn closes when the next user turn starts, when the session ends, or after `METRICS_FINALIZE_GRACE_S` of quiet following a `turn_complete` with no tool still running (the model often answers in parts: an acknowledgement, tools, then the answer).
+- `hops.relay_first_audio_ms`: user speech end on the server (the latest of the last mic frame with peak ≥ `METRICS_SPEECH_PEAK`, a typed message, or the `vad_end` receipt) → first model audio frame.
+- `hops.tool_total_ms`, `retrieval_ms`, `embed_ms`, `knn_ms` (summed over the turn's searches), `adapter_ms` (time inside ops/Sheets adapter calls).
+- `grounded` = `search_knowledge` ran in the turn.
+- `cost_est_usd` = the turn's Live usage × `PRICE_*_PER_M`. Live sends one usage block per model response, and its prompt count includes the conversation so far, so a turn's usage is the sum of its blocks; thinking tokens are billed at the text-output rate.
+- `readback_matched` (this turn, if it proposed an action) and the session's `readback_checks`, `readback_mismatches`, `readback_mismatch_rate` (decision 48).
+- The `turns` doc adds `tools[]`, `citations[]`, `usage{}`, `readback{matched, missing, conflicts}`, `outcome` (`answered|fixed|escalated`), and `transcript_in/out` only when `STORE_TRANSCRIPTS=true`.
+- At close, the `sessions` doc gets `readback_checks`, `readback_mismatches`, `resolved` (a grounded answer was spoken, or a remote fix had post_check ok), `escalated` (an SR was committed) and `outcome` (`escalated` > `resolved` > `open`): the first-time-fix proxy.
 
 **Close codes:** 4401 auth failed, 4408 start timeout, 4429 rate limited, 4500 upstream (Live) error, 4000 normal.
 

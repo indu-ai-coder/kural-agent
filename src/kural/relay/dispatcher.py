@@ -15,6 +15,7 @@ from typing import Any, Protocol
 from pydantic import BaseModel, ValidationError
 
 from kural.relay.adapters.base import AdapterError
+from kural.relay.metrics import current_turn
 from kural.relay.tools import TurnContext
 
 log = logging.getLogger("kural.relay.tools")
@@ -64,6 +65,7 @@ class Dispatcher:
         log.info("tool call", extra={"fields": call_fields(name, parsed, ctx)})
         t0 = time.perf_counter()
         budget = getattr(handler, "timeout_s", None) or self.timeout_s  # writes get longer
+        token = current_turn.set(ctx.metrics)  # adapters add their time to this turn (T13)
         try:
             return await asyncio.wait_for(handler.run(parsed, ctx), budget)
         except TimeoutError:
@@ -78,6 +80,7 @@ class Dispatcher:
             return error("backend_unavailable")
         finally:
             ctx.tool_ms[name] = round((time.perf_counter() - t0) * 1000, 1)
+            current_turn.reset(token)
 
 
 def call_fields(name: str, args: BaseModel, ctx: TurnContext) -> dict[str, Any]:

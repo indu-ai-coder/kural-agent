@@ -51,6 +51,7 @@ class TurnContext:
     emit: Callable[[Any], Awaitable[None]] | None = None  # send an event to the client
     note: Callable[[str], Awaitable[None]] | None = None  # a relay note to the model (later)
     readbacks: list[str] = field(default_factory=list)  # guard read-backs proposed this turn
+    metrics: Any = None  # TurnRecorder for this turn (T13): tools, retrieval, adapter time
 
 
 class ToolDispatcher(Protocol):

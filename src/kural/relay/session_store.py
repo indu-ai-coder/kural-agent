@@ -16,7 +16,10 @@ COLLECTION = "sessions"
 class SessionStore(Protocol):
     async def create(self, doc: SessionDoc) -> None: ...
     async def set_handle(self, session_id: str, handle: str) -> None: ...
-    async def close(self, session_id: str, turns: int, lang_counts: dict[str, int]) -> None: ...
+    async def close(
+        self, session_id: str, turns: int, lang_counts: dict[str, int],
+        stats: dict[str, Any] | None = None,
+    ) -> None: ...  # fmt: skip
 
 
 class FirestoreSessionStore:
@@ -34,12 +37,15 @@ class FirestoreSessionStore:
     async def set_handle(self, session_id: str, handle: str) -> None:
         await self._ref(session_id).set({"resume_handle": handle}, merge=True)
 
-    async def close(self, session_id: str, turns: int, lang_counts: dict[str, int]) -> None:
+    async def close(
+        self, session_id: str, turns: int, lang_counts: dict[str, int],
+        stats: dict[str, Any] | None = None,
+    ) -> None:  # fmt: skip
         update: dict[str, Any] = {
             "ended_at": datetime.now(UTC),
             "turns": turns,
             "lang_counts": lang_counts,
-        }
+        } | (stats or {})  # T13: read-back fidelity + resolved/escalated
         await self._ref(session_id).set(update, merge=True)
 
 
@@ -55,7 +61,10 @@ class MemorySessionStore:
     async def set_handle(self, session_id: str, handle: str) -> None:
         self.docs[session_id]["resume_handle"] = handle
 
-    async def close(self, session_id: str, turns: int, lang_counts: dict[str, int]) -> None:
+    async def close(
+        self, session_id: str, turns: int, lang_counts: dict[str, int],
+        stats: dict[str, Any] | None = None,
+    ) -> None:  # fmt: skip
         self.docs[session_id].update(
-            ended_at=datetime.now(UTC), turns=turns, lang_counts=lang_counts
+            ended_at=datetime.now(UTC), turns=turns, lang_counts=lang_counts, **(stats or {})
         )

@@ -38,6 +38,8 @@ RemoteActionName = Literal[
 ]
 WifiBand = Literal["2.4", "5"]
 ActionType = Literal["create_service_request", "remote_fix", "capture_note"]
+TurnOutcome = Literal["answered", "fixed", "escalated"]
+SessionOutcome = Literal["resolved", "escalated", "open"]
 PendingStatus = Literal["pending", "committed", "cancelled", "expired", "failed"]
 ActionEventStatus = Literal["pending", "committed", "cancelled", "expired", "refused", "failed"]
 Backend = Literal["mock", "sheets"]
@@ -252,6 +254,12 @@ class SessionDoc(Lenient):
     writes_committed: int = 0
     resume_handle: str | None = None
     lang_counts: dict[str, int] = Field(default_factory=dict)
+    # T13 session stats (written at close): read-back fidelity and the first-time-fix proxy
+    readback_checks: int = 0
+    readback_mismatches: int = 0
+    resolved: bool = False  # a grounded answer was spoken, or a remote fix had post_check ok
+    escalated: bool = False  # an SR was created (committed by the backend)
+    outcome: SessionOutcome | None = None  # escalated > resolved > open
 
 
 class ToolCallMetric(Lenient):
@@ -265,6 +273,15 @@ class TurnUsage(Lenient):
     output_audio_tokens: int = 0
     input_text_tokens: int = 0
     output_text_tokens: int = 0
+    thinking_tokens: int = 0  # billed at the text-output rate
+
+
+class ReadbackResult(Lenient):
+    """This turn's spoken read-back vs the guard's readback_text (decision 48)."""
+
+    matched: bool
+    missing: list[str] = Field(default_factory=list)
+    conflicts: list[str] = Field(default_factory=list)
 
 
 class TurnMetrics(Lenient):
@@ -281,6 +298,13 @@ class TurnMetrics(Lenient):
     grounded: bool = False
     usage: TurnUsage = Field(default_factory=TurnUsage)
     cost_est_usd: float | None = None
+    # T13 additions
+    session_id: str | None = None
+    ended_at: datetime | None = None
+    readback: ReadbackResult | None = None  # only on turns that proposed an action
+    readback_checks: int = 0  # session totals up to this turn
+    readback_mismatches: int = 0
+    outcome: TurnOutcome | None = None  # escalated > fixed > answered
 
 
 class FieldNote(Lenient):
@@ -564,6 +588,7 @@ class LatencyHops(Strict):
     tool_total_ms: float | None = None
     retrieval_ms: float | None = None
     embed_ms: float | None = None
+    knn_ms: float | None = None
     adapter_ms: float | None = None
 
 
@@ -573,6 +598,11 @@ class LatencyMsg(Strict):
     ttfa_ms: float | None = None
     hops: LatencyHops
     grounded: bool = False
+    cost_est_usd: float | None = None
+    readback_matched: bool | None = None  # this turn; None when it proposed nothing
+    readback_checks: int = 0  # session totals so far
+    readback_mismatches: int = 0
+    readback_mismatch_rate: float | None = None
 
 
 class ReconnectingMsg(Strict):

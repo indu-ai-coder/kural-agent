@@ -28,6 +28,7 @@ from google.genai import types
 from pydantic import BaseModel
 
 from kural.relay.lang_tag import tag
+from kural.relay.metrics import MetricsConfig, TurnSnapshot, TurnStore, TurnTracker
 from kural.relay.readback import ReadbackCheck, check_readback
 from kural.relay.session_store import SessionStore
 from kural.relay.tools import ToolDispatcher, TurnContext, tool_name
@@ -111,6 +112,8 @@ class LiveSessionManager:
         resume_handle: str | None = None,
         backoff_s: tuple[float, ...] = BACKOFF_S,
         on_ready: Callable[[], Awaitable[None]] | None = None,
+        metrics: MetricsConfig | None = None,
+        turns: TurnStore | None = None,
     ) -> None:
         self.connect, self.build_config, self.model_id = connect, build_config, model_id
         self.sink, self.dispatcher, self.store = sink, dispatcher, store
@@ -132,10 +135,14 @@ class LiveSessionManager:
         self._go_away_deadline: float | None = None
         self._tool_tasks: dict[str, asyncio.Task] = {}
         self._turn_ctx: TurnContext | None = None
+        # T13: one latency event + one turns doc per user turn; session stats at close
+        self.metrics = TurnTracker(metrics or MetricsConfig(), session_id, turns, self._send,
+                                   self._snapshot)  # fmt: skip
 
     # ------------------------------------------------------------------ client side
     def push_audio(self, frame: bytes) -> None:
         """Queue one PCM16 16 kHz frame from the client (never blocks; drops the oldest)."""
+        self.metrics.speech_frame(frame)
         if self._queue.full():
             with contextlib.suppress(asyncio.QueueEmpty):
                 self._queue.get_nowait()
@@ -144,6 +151,7 @@ class LiveSessionManager:
 
     async def push_text(self, text: str) -> None:
         """A typed message starts a new user turn and is that turn's transcript (§4)."""
+        self.metrics.user_input()
         await self._finish_turn_texts()
         self._start_turn()
         self.state.user_text = text
@@ -168,7 +176,7 @@ class LiveSessionManager:
         if self._turn_ctx is None or self._turn_ctx.turn != self.state.turn:
             self._turn_ctx = TurnContext(
                 self.session_id, self.state.turn, self.uid_hash, emit=self._send,
-                note=self.push_context,
+                note=self.push_context, metrics=self.metrics.rec,
             )  # fmt: skip
         self._turn_ctx.latest_user_transcript = self.state.user_text
         return self._turn_ctx
@@ -188,7 +196,7 @@ class LiveSessionManager:
                     self._requeue_after_connect(replay=self.connects > 1)
                     end = await self._pump(live)
                 if end == "client_closed":
-                    self.finish_readback_check()
+                    await self.metrics.flush()
                     return
                 log.info("resuming after go_away", extra={"session_id": self.session_id})
                 continue
@@ -271,7 +279,10 @@ class LiveSessionManager:
         """Handle one server message; True = reconnect now (go_away at a turn boundary)."""
         if msg.session_resumption_update:
             await self._on_resumption(msg.session_resumption_update)
+        if msg.usage_metadata:
+            self.metrics.usage(msg.usage_metadata)
         if msg.tool_call:
+            self.metrics.activity()
             for call in msg.tool_call.function_calls or []:
                 self._tool_tasks[call.id or ""] = asyncio.create_task(self._run_tool(live, call))
         if msg.tool_call_cancellation:
@@ -305,10 +316,12 @@ class LiveSessionManager:
         if content.model_turn:
             for part in content.model_turn.parts or []:
                 if part.inline_data and part.inline_data.data:
+                    self.metrics.model_audio()
                     s.model_speaking = True
                     await self._send_user_final()
                     await self.sink.send_bytes(part.inline_data.data)
         if content.output_transcription and content.output_transcription.text:
+            self.metrics.activity()
             s.model_speaking = True
             await self._send_user_final()
             s.agent_text += content.output_transcription.text
@@ -326,6 +339,7 @@ class LiveSessionManager:
             await self._send(TurnCompleteMsg(turn_id=s.turn))
             s.awaiting_turn = True
             self._turn_spoken = f"{self._turn_spoken} {spoken}".strip()
+            self.metrics.turn_complete(tools_in_flight=bool(self._tool_tasks))
 
     async def _run_tool(self, live: Any, call: types.FunctionCall) -> None:
         """Dispatch one function call and always answer it with its id."""
@@ -340,6 +354,9 @@ class LiveSessionManager:
             result = {"error": "tool_failed", "instruction": "Apologise briefly; offer to retry."}
         ms = round((time.perf_counter() - t0) * 1000, 1)
         status = "error" if "error" in result else "ok"
+        if ctx.metrics is not None:
+            outcome = "refused" if result.get("status") == "refused" else status
+            ctx.metrics.add_tool(name, ms, outcome)
         response = types.FunctionResponse(id=call.id, name=call.name, response=result)
         await live.send_tool_response(function_responses=[response])
         await self._send(ToolMsg(turn_id=ctx.turn, name=name, status=status, ms=ms))
@@ -347,7 +364,7 @@ class LiveSessionManager:
 
     # ------------------------------------------------------------------ helpers
     def _start_turn(self) -> None:
-        self.finish_readback_check()  # the previous user turn is over
+        self.metrics.start(self.state.turn + 1)  # closes the previous turn (snapshot first)
         self._turn_spoken = ""
         s = self.state
         s.turn += 1
@@ -375,16 +392,16 @@ class LiveSessionManager:
                 TranscriptMsg(turn_id=s.turn, role="agent", text=text, final=True, lang=tag(text))
             )  # noqa: E501
 
-    def finish_readback_check(self) -> None:
+    def finish_readback_check(self) -> ReadbackCheck | None:
         """Judge the last user turn's speech against its latest read-back (decision 48).
 
-        Runs once per user turn (when the next one starts, or the session ends): the model
-        often speaks a proposal across several model turns, and only the newest proposal is
-        on the card (older ones in the same turn were superseded).
+        Runs once per user turn (when it closes): the model often speaks a proposal across
+        several model turns, and only the newest proposal is on the card (older ones in the
+        same turn were superseded).
         """
         ctx = self._turn_ctx
         if ctx is None or not ctx.readbacks or ctx.turn in self._readback_judged:
-            return
+            return None
         self._readback_judged.add(ctx.turn)
         result = check_readback(self._turn_spoken, ctx.readbacks[-1])
         self.readback_checks.append(result)
@@ -393,6 +410,30 @@ class LiveSessionManager:
                   "conflicts": result.conflicts}  # fmt: skip
         log.log(logging.INFO if result.matched else logging.WARNING, "readback check",
                 extra={"fields": fields})  # fmt: skip
+        return result
+
+    def _snapshot(self) -> TurnSnapshot:
+        """The closing turn as the session sees it (called before any reset)."""
+        s, ctx = self.state, self._turn_ctx
+        current = ctx if ctx is not None and ctx.turn == s.turn else None
+        spoken = f"{self._turn_spoken} {s.agent_text}".strip()
+        return TurnSnapshot(
+            user_text=s.user_text,
+            spoken=spoken,
+            lang=tag(s.user_text) if s.user_text else None,
+            citations=list(current.citations) if current else [],
+            readback=self.finish_readback_check() if current else None,
+        )
+
+    async def send(self, msg: BaseModel) -> None:
+        """Send an event to the client (also seen by metrics: committed writes)."""
+        await self._send(msg)
+
+    def on_vad_end(self, t_client_ms: float) -> None:
+        self.metrics.vad_end(t_client_ms)
+
+    def on_playback_started(self, turn_id: int, t_client_ms: float, ttfa_ms: float | None) -> None:
+        self.metrics.playback_started(turn_id, t_client_ms, ttfa_ms)
 
     async def _finish_turn_texts(self) -> None:
         await self._send_user_final()
@@ -425,6 +466,7 @@ class LiveSessionManager:
             self._queue.put_nowait(item)
 
     async def _send(self, msg: BaseModel) -> None:
+        self.metrics.observe(msg)
         await self.sink.send_json(msg)
 
 

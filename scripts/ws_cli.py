@@ -173,6 +173,11 @@ def show(event: dict) -> None:
         keep = ("status", "confirmation_id", "readback_text", "external_id", "reason", "post_check")
         shown = {k: event[k] for k in keep if event.get(k)}
         print(f"[action] {json.dumps(shown, ensure_ascii=False)}", flush=True)
+    elif kind == "latency":
+        hops = {k: v for k, v in event["hops"].items() if v is not None}
+        print(f"[latency] turn {event['turn_id']} grounded={event['grounded']} "
+              f"cost=${event.get('cost_est_usd')} readback={event.get('readback_matched')} "
+              f"hops={hops}", flush=True)  # fmt: skip
     elif kind == "resume_update":
         print("[resume_update] handle received")
 

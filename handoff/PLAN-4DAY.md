@@ -51,7 +51,7 @@
 | ✓ | Task | Owner | Notes |
 |---|---|---|---|
 | [x] | T12 confirmation guard + propose/confirm + post-check | CC | 70 new tests; live SR + fix committed via the guard; decisions 45 (write timeout = unknown, stay pending) and 46 (dedupe proposals). Open: spoken read-back fidelity (prompt decision) |
-| [ ] | T13 metrics + latency event | CC | Add read-back fidelity: `LiveSessionManager.readback_checks` (decision 48) → readback_mismatch count/rate per session in the turns docs and the latency event. Feedback: also log per session resolved (answer or fix with post_check ok) vs escalated (SR) as a first-time-fix proxy |
+| [x] | T13 metrics + latency event | CC | Done 4 Dec (decision 50): one latency event + one turns doc per user turn; cost from usage; read-back rate and resolved/escalated per session. Add read-back fidelity: `LiveSessionManager.readback_checks` (decision 48) → readback_mismatch count/rate per session in the turns docs and the latency event. Feedback: also log per session resolved (answer or fix with post_check ok) vs escalated (SR) as a first-time-fix proxy |
 | [ ] | T14 web audio core (mic, playback, barge-in flush) | CC | Keep sending mic frames (silence too) until the reply starts. Action card shows the guard's exact `readback_text`; only the latest pending action has a card (decision 48) |
 | [ ] | T15 Firebase Auth sign-in | CC | Enable Google sign-in in Firebase console (You, 5 min) |
 | [ ] | T16 UI panels (follows slide 6 wireframe) | CC | |

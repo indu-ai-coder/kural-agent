@@ -517,7 +517,7 @@
                 "number",
                 "null"
               ],
-              "description": "server: last user audio frame -> first model audio frame"
+              "description": "server: user speech end (last speech-level mic frame, typed text, or vad_end receipt) -> first model audio frame"
             },
             "tool_total_ms": {
               "type": [
@@ -542,11 +542,46 @@
                 "number",
                 "null"
               ]
+            },
+            "knn_ms": {
+              "type": [
+                "number",
+                "null"
+              ]
             }
           }
         },
         "grounded": {
           "type": "boolean"
+        },
+        "cost_est_usd": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "description": "usage of this turn x PRICE_*_PER_M"
+        },
+        "readback_matched": {
+          "type": [
+            "boolean",
+            "null"
+          ],
+          "description": "this turn's spoken read-back matched readback_text (decision 48); null if no proposal"
+        },
+        "readback_checks": {
+          "type": "integer",
+          "description": "session total so far"
+        },
+        "readback_mismatches": {
+          "type": "integer",
+          "description": "session total so far"
+        },
+        "readback_mismatch_rate": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "description": "session mismatches / checks"
         }
       }
     },

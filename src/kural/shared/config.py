@@ -79,6 +79,8 @@ class Settings(BaseSettings):
     price_audio_out_per_m: float = 12.00
     price_text_in_per_m: float = 0.50
     price_text_out_per_m: float = 2.00
+    metrics_finalize_grace_s: float = 2.0  # a turn is closed after this much quiet (T13)
+    metrics_speech_peak: int = 1000  # PCM16 peak that counts as speech (user speech end)
 
     # ---- Stretch features ----
     enable_field_notes: bool = False

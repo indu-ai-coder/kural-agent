@@ -29,6 +29,7 @@ def get_deps() -> RelayDeps:
     from kural.relay.guard import ConfirmationGuard
     from kural.relay.incidents import FirestoreIncidentIndex
     from kural.relay.live_session import live_config_builder
+    from kural.relay.metrics import FirestoreTurnStore, TimedAdapter
     from kural.relay.pending_store import FirestorePendingStore
     from kural.relay.retriever import FirestoreServiceDirectory
     from kural.relay.session_store import FirestoreSessionStore
@@ -46,8 +47,9 @@ def get_deps() -> RelayDeps:
     client = genai.Client(
         vertexai=True, project=s.google_cloud_project, location=s.google_cloud_location
     )
-    sr, stock = get_service_request_adapter(s), get_stock_adapter(s)
-    netops = get_network_ops_adapter(s)
+    # TimedAdapter: adapter time lands on the current turn's metrics (T13)
+    sr, stock = TimedAdapter(get_service_request_adapter(s)), TimedAdapter(get_stock_adapter(s))
+    netops = TimedAdapter(get_network_ops_adapter(s))
     directory = FirestoreServiceDirectory(db)  # cached `services`: retriever + guard cabinets
     guard = ConfirmationGuard(
         store=FirestorePendingStore(db), sr=sr, netops=netops, stock=stock, cabinets=directory,
@@ -74,6 +76,7 @@ def get_deps() -> RelayDeps:
             write_timeout_s=s.write_tool_timeout_s,
         ),  # fmt: skip
         guard=guard,
+        turns=FirestoreTurnStore(db),
     )
 
 

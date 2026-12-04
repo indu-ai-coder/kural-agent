@@ -21,6 +21,7 @@ from pydantic import BaseModel, TypeAdapter, ValidationError
 from kural.relay.auth import AuthError, TokenVerifier, origin_allowed
 from kural.relay.guard import ConfirmationGuard, outcome_text
 from kural.relay.live_session import BuildConfig, LiveConnect, LiveFatal, LiveSessionManager
+from kural.relay.metrics import MetricsConfig, TurnStore
 from kural.relay.session_store import SessionStore
 from kural.relay.tools import ToolDispatcher
 from kural.shared import prompts
@@ -58,6 +59,7 @@ class RelayDeps:
     build_config: BuildConfig
     dispatcher: ToolDispatcher
     guard: ConfirmationGuard | None = None  # T12: UI taps and the expiry timer use it
+    turns: TurnStore | None = None  # T13: one `turns` doc per user turn
 
 
 class WsSink:
@@ -111,6 +113,7 @@ async def handle_ws(ws: WebSocket, deps: RelayDeps) -> None:
         sink=sink, dispatcher=deps.dispatcher, store=deps.store, session_id=session_id,
         uid_hash=user.uid_hash, resume_handle=start.resume_handle,
         on_ready=lambda: sink.send_json(ready),  # ready always precedes other events
+        metrics=MetricsConfig.from_settings(s), turns=deps.turns,
     )  # fmt: skip
     await _serve(ws, deps, sink, manager, session_id, start)
 
@@ -154,7 +157,14 @@ async def _serve(ws, deps, sink, manager, session_id, start) -> None:  # noqa: A
         reader.cancel()
         expiry.cancel()
         results = await asyncio.gather(run, reader, expiry, return_exceptions=True)
-        await deps.store.close(session_id, manager.state.turn, dict(manager.lang_counts))
+        with contextlib.suppress(Exception):  # the last turn's metrics, if still open
+            await manager.metrics.flush()
+        await deps.store.close(
+            session_id,
+            manager.state.turn,
+            dict(manager.lang_counts),
+            stats=manager.metrics.stats.as_doc(),
+        )
     if isinstance(results[0], LiveFatal):
         await _close(ws, CLOSE_UPSTREAM, "upstream error")
     else:
@@ -204,8 +214,10 @@ async def _control(
         return True
     if isinstance(msg, TextMsg):
         await manager.push_text(msg.text)
-    elif isinstance(msg, (VadEndMsg, PlaybackStartedMsg)):
-        pass  # client timings are merged into the latency event in T13
+    elif isinstance(msg, VadEndMsg):  # client timings merge into the turn's latency (T13)
+        manager.on_vad_end(msg.t_client_ms)
+    elif isinstance(msg, PlaybackStartedMsg):
+        manager.on_playback_started(msg.turn_id, msg.t_client_ms, msg.ttfa_ms)
     elif isinstance(msg, UiDecisionMsg):  # a slow write must not block reading audio
         _background(_ui_decision(msg, sink, manager, guard))
     elif isinstance(msg, StartMsg):
@@ -224,7 +236,7 @@ async def _ui_decision(
     outcome = await guard.confirm(
         session_id=manager.session_id, turn=manager.state.turn,
         confirmation_id=msg.confirmation_id, decision=msg.decision,
-        latest_user_transcript=None, via="ui", emit=sink.send_json,
+        latest_user_transcript=None, via="ui", emit=manager.send,
         notify=manager.push_context,
     )  # fmt: skip
     note = prompts.load("ui_decision_note", 1).format(

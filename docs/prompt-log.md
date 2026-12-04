@@ -694,3 +694,46 @@ How prompts evolved: runtime prompts (`/prompts`) and Claude Code task prompts (
   - (1) v5 is 19/21, not 21/21: the card (T14) stays the authoritative surface.
   - (2) The paraphrase-then-verbatim habit adds speech time on each proposal; T22 can measure it.
   - (3) Live tests leave unconfirmed `pending_actions` documents in Firestore (they never commit). A cleanup script, or a TTL policy on `expires_at`, can be added with T17.
+
+### 2026-12-04 13:20 IST · T13 · Metrics and latency tracker (one latency event + one turns doc per user turn)
+- Prompt given (excerpt): "Start task T13 (R-4, metrics and latency tracker) … TurnMetrics … server timestamps … retrieval and adapter times … client vad_end and playback_started … usage_metadata tokens → cost_est_usd … At turn end, emit exactly one latency WS event and write exactly one turns doc … grounded … Store transcripts only if STORE_TRANSCRIPTS=true … Read-back fidelity (decision 48) … readback_mismatch count and rate per session … first-time-fix proxy: resolved vs escalated … Contracts first … Do not commit my modified .docx/.pptx files or data/eval/gold_review.md."
+- What I (Claude Code) did:
+  - **Probe first** (real Live model, scratch script): one `usage_metadata` block per model response, not cumulative. Its prompt count includes the conversation so far (turn 2's prompt held turn 1's audio reply as input audio), and `total` includes thinking tokens.
+  - **`src/kural/relay/metrics.py`:**
+    - `TurnRecorder`: per user turn, holding relay_first_audio_ms, client TTFA, tools, embed/knn/retrieval, adapter ms, usage, grounded, SR/fix flags.
+    - `SessionStats`: read-back checks/mismatches/rate, resolved, escalated, outcome.
+    - `usage_from`, `cost_usd`, `peak`.
+    - `build_turn`: the latency event + turns doc; transcripts only with STORE_TRANSCRIPTS.
+    - `TurnStore` (Firestore/Memory, id `{session}_{turn:04d}`).
+    - `TimedAdapter` + `current_turn` ContextVar, so adapter time lands on the turn without the adapters knowing.
+    - `TurnTracker`: the turn lifecycle (decision 50).
+  - **Wiring:**
+    - `live_session.py`: speech frames, text, usage, model audio, activity, `turn_complete`, tool results, committed `action_update`s, snapshot at close, flush at session end.
+    - `dispatcher.py`: sets `current_turn` around each tool.
+    - `knowledge.py`: adds retrieval timings.
+    - `ws_handler.py`: `vad_end` / `playback_started` merge; UI taps emit through the manager so committed SRs/fixes count; session stats written at close.
+    - `main.py`: `TimedAdapter` around the three adapters; `FirestoreTurnStore`.
+  - **Contracts:** `LatencyMsg` + `hops.knn_ms`, `cost_est_usd`, `readback_matched`, session `readback_checks/mismatches/mismatch_rate` (ws-protocol schema too); `TurnMetrics` + session_id, ended_at, readback, readback totals, outcome; `TurnUsage.thinking_tokens`; `SessionDoc` + readback totals, resolved, escalated, outcome; data-models §1 table; api.md §1. New config `METRICS_FINALIZE_GRACE_S`, `METRICS_SPEECH_PEAK`. `ws_cli` prints latency.
+  - **Tests** (`tests/relay/test_metrics.py`, 15):
+    - one event + one doc per user turn even when the model answers in parts;
+    - grounded and retrieval sums;
+    - usage → tokens → cost, summed across blocks;
+    - client TTFA from vad_end/playback_started and the relay hop;
+    - adapter time through the dispatcher;
+    - read-back count/rate per session;
+    - resolved vs escalated (4 cases);
+    - transcripts stored only when allowed, and never in logs (caplog at DEBUG);
+    - FirestoreTurnStore on the emulator.
+- Key decisions + why: decision 50 (turn boundary, relay hop definition, cost summation, resolved/escalated definitions).
+- Changed vs previous version: no prompt changed.
+- Measured effect:
+  - pytest 513 passed in 5 of 7 full runs (19–27 s); ruff clean. **2 runs hung on Firestore-emulator tests** (at `test_pending_store` and around `test_dispatcher`'s emulator test). It was seen once in T12 too, before any T13 code; it did not recur with `-o faulthandler_timeout=60`, so there is no stack yet. It looks like the local emulator fixture on Windows, not the metrics code.
+  - **Live** (gemini-3.8-live, local relay, `STORE_TRANSCRIPTS=false`), 3 user turns → 3 latency events and 3 `turns` docs; transcripts null; session doc `readback_checks 1, mismatches 0, outcome open` (the SR was cancelled).
+    - Turn 2 (SR proposal): relay_first_audio 6.5 s, tools 10.7 s of which adapters 7.6 s (laptop → us-central1, see the T18 note), read-back matched.
+    - **Cost:** input text tokens 3,052 → 7,048 → 10,308 across turns (system prompt + tools + history billed again each turn); 0.2 → 1.1 US cents per turn at the configured prices.
+- Human review needed on:
+  - (1) Per-turn cost grows with the conversation. Context-window compression is already on; T22 can report cost per resolved session.
+  - (2) Client TTFA needs the web client (T14) to send `vad_end` / `playback_started`; the CLI doesn't, so `ttfa_ms` is null in CLI runs.
+  - (3) `METRICS_SPEECH_PEAK` (1000) should be checked against a real noisy mic in T14/T22.
+  - (4) The CLI still sends its follow-up after a short acknowledgement in typed mode (turn 1 above); `src/kural/eval/ws_client.py` handles this for T22.
+  - (5) The intermittent emulator-test hang: run with `-o faulthandler_timeout=60` to capture a stack when it recurs; CI (Cloud Build) should give each emulator test a timeout.

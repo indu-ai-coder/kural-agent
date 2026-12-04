@@ -26,6 +26,8 @@ class KnowledgeHandler:
         )
         result = outcome.result
         ctx.retrieval = dict(outcome.timings)
+        if ctx.metrics is not None:  # T13: embed/knn/total per turn (several searches add up)
+            ctx.metrics.add_retrieval(outcome.timings)
         ctx.citations += [i.chunk_id for i in result.results if i.chunk_id not in ctx.citations]
         if ctx.emit is not None and result.results:
             await ctx.emit(
