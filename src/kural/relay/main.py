@@ -100,6 +100,7 @@ def build_retriever(s, db, directory=None):  # noqa: ANN001, ANN201
 
 
 @app.get("/healthz")
+@app.get("/health")  # Cloud Run reserves some paths ending in "z"; use /health there
 async def healthz() -> dict[str, str]:
     """Liveness probe."""
     return {"status": "ok"}

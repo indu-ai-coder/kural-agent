@@ -4,6 +4,7 @@ The source of truth is `contracts/`. This doc explains it. Keep the two in sync.
 
 ## 1. Client ↔ relay WebSocket: `wss://<relay>/ws`
 Schema: `contracts/ws-protocol.schema.json`
+Liveness: `GET /health` (and `GET /healthz` locally; Cloud Run reserves some paths ending in "z") returns `{"status":"ok"}`.
 
 **Frames**
 - **Binary, client → relay:** raw PCM16 LE mono **16 kHz**, 20–40 ms per frame (640–1280 bytes).

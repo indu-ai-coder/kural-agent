@@ -219,7 +219,9 @@ def test_bad_control_message_gets_an_error_not_a_crash(relay):
 
 
 def test_healthz():
-    assert TestClient(app).get("/healthz").json() == {"status": "ok"}
+    client = TestClient(app)
+    assert client.get("/healthz").json() == {"status": "ok"}
+    assert client.get("/health").json() == {"status": "ok"}  # the Cloud Run path
 
 
 def test_no_origin_is_allowed_but_still_needs_a_valid_token(relay):

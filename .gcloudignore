@@ -1,0 +1,25 @@
+# Files NOT uploaded to Cloud Build. The images need only: pyproject.toml, uv.lock, README.md,
+# src/, prompts/, contracts/, data/seed/diag_rules.json (see the Dockerfiles).
+.gcloudignore
+.git/
+.gitignore
+.venv/
+**/__pycache__/
+.pytest_cache/
+.ruff_cache/
+.env
+.env.*
+web/
+spike/
+docs/
+handoff/
+tests/
+scripts/
+data/corpus/
+data/eval/
+data/spec/
+*.wav
+*.mp4
+*.pptx
+*.docx
+*.pdf

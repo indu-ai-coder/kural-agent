@@ -1,6 +1,7 @@
 .env
 .env.*
 !.env.example
+!.env.deploy.example
 env*.zip
 __pycache__/
 *.pyc
@@ -24,3 +25,6 @@ service-account*.json
 
 # Office lock files
 ~$*
+
+# Firebase CLI deploy cache
+.firebase/

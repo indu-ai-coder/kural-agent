@@ -1,0 +1,10 @@
+rules_version = '2';
+// Kural: browsers never read or write Firestore. Only the Cloud Run service accounts
+// (relay, ops-mock) use it, through IAM, which these rules do not affect.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
