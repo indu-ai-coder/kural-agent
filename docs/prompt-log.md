@@ -959,3 +959,11 @@ How prompts evolved: runtime prompts (`/prompts`) and Claude Code task prompts (
 - Changed vs previous version: no prompt file changed.
 - Measured effect: n/a (checked locally at 1280×800 and phone width).
 - Human review needed on: the signed-in screen on the cloud with live states (listening/speaking pills, action card); redeploy web and re-capture E53/E54.
+
+### 2026-12-05 20:45 IST · T24 DOC-1 (part 1) · Judge-facing README
+- Prompt given (excerpt): "check the status I have 4 hrs to submit" → "Yes, start README"
+- What I (Claude Code) did: replaced the README stub with every section it listed: live link, headline results table, target user and setting, operational friction, Know/Raise/Fix, architecture diagram + component table, action execution path, PowerShell quickstart, deploy, commercial viability, tools and the GenAI vs human split, repo map, safety, known limitations. Checked every relative link resolves.
+- Key decisions + why: only measured numbers in the results table, each with its source (eval-report, spike-report, prompt-log); unmeasured items (voice-scenario task completion, judge scores, Cloud Run TTFA with tools) are stated as not measured. Local quickstart signs in with real Google (no Auth emulator config exists in firebase.json). ChatGPT listed because it assisted the gold review (offline). Demo video and LinkedIn links left as "added at submission".
+- Changed vs previous version: no prompt file changed.
+- Measured effect: n/a (docs). Test counts quoted from today's run: pytest 525 passed / 51 skipped; web 58 passed.
+- Human review needed on: add the video and LinkedIn links; the GenAI vs human split wording; a fresh-clone quickstart try if time allows.
