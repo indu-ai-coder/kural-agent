@@ -31,9 +31,9 @@ Every number below comes from [docs/eval-report.md](docs/eval-report.md), [docs/
 | Cloud smoke test on Cloud Run | Raise (SR committed) and Fix (remote fix committed + post-check) both pass | prompt-log T18 |
 | Writes without a confirmed read-back | Prevented in code by `ConfirmationGuard` (deterministic, unit-tested); no LLM decides | [contracts/data-models.md](contracts/data-models.md) |
 | Model cost per turn | 0.2 → 1.1 US cents per turn as the conversation grows (usage metadata); design estimate ₹3.0–4.3 per resolved query | prompt-log T13, [docs/roi.md](docs/roi.md) |
-| Automated tests | 525 Python tests passed (51 skipped: live/emulator), 58 web tests passed; ruff + ESLint clean | `uv run pytest -q`, `npm test` |
+| Automated tests | 532 Python tests passed (51 skipped: live/emulator), 58 web tests passed; ruff + ESLint clean | `uv run pytest -q`, `npm test` |
 
-Not yet measured: full voice-scenario task completion, LLM-judge groundedness and language-match rates (the harness in `src/kural/eval/` exists; the 20 × 2 voice scenarios have not been run end to end).
+Not yet measured: voice-scenario task completion, LLM-judge groundedness and language-match rates. The 20 × 2 voice scenarios and a judge prompt exist, but the end-to-end voice eval and the judge harness were not built in time.
 
 ---
 
@@ -71,7 +71,7 @@ Engineers can interrupt Kural mid-sentence (barge-in), type instead of speaking,
 | `src/kural/ops_mock` | Cloud Run (private) + Firestore | Mock field-operations API: services, diagnostics, remote fixes, van stock, SRs. |
 | Adapters | in the relay | `ServiceRequestAdapter` (`mock` or **`sheets`**), `StockAdapter`, `NetworkOpsAdapter` (mock only: there is no real network). |
 | `src/kural/ingest` | Cloud Run Job | Chunk, tag language, `summary_en` from Gemini Flash, embed, upsert to `kb_chunks` (43 docs → 100 chunks). |
-| `src/kural/eval` | offline | Recall@5, voice-scenario replay, Gemini Pro judge. |
+| `src/kural/eval` | offline | Recall@5 on the gold queries; a WebSocket client for scenario replay. |
 
 **Only one LLM sits in the runtime hot path: the Live model.** There are no extra synthesis or translation calls at runtime; cross-language retrieval works because the model passes an English version of the query (`query_en`) to `search_knowledge`.
 
@@ -155,7 +155,7 @@ All figures are assumptions to validate with an operator. Full model: [docs/roi.
 |---|---|
 | Gemini Live API, native audio (`gemini-3.8-live`, Vertex AI) | The runtime voice agent: speech in and out, intent, tool calls, barge-in |
 | Vertex AI embeddings (`gemini-embedding-001`) | Knowledge-base vectors and queries |
-| Gemini Flash / Pro (Vertex AI) | Offline only: corpus generation, chunk summaries (`summary_en`), eval judge |
+| Gemini Flash / Pro (Vertex AI) | Offline only: corpus generation (Pro), chunk summaries `summary_en` (Flash) |
 | Cloud Run, Cloud Build, Artifact Registry | Relay, ops-mock, ingest job; builds and images |
 | Firestore (Native, vector search) | Knowledge vectors, pending actions, sessions, metrics, mock data |
 | Firebase Hosting + Auth | Web app and Google sign-in |
@@ -180,7 +180,7 @@ src/kural/shared/    config (pydantic-settings), logging, models, Firestore clie
 src/kural/relay/     FastAPI WS app, Live session, tools, ConfirmationGuard, retriever, metrics, adapters
 src/kural/ops_mock/  mock field-ops REST API (services, diagnostics, remote fixes, stock, SRs)
 src/kural/ingest/    corpus generation and ingest job
-src/kural/eval/      Recall@5, voice replay, judge
+src/kural/eval/      Recall@5, WS replay client
 web/                 browser client (TypeScript, Vite, Firebase)
 data/                scenario spec, generated + reviewed corpus, seed data, eval sets
 tests/               pytest suites mirroring src/
@@ -201,4 +201,4 @@ handoff/             the task prompts the build followed
 - Remote fixes run against a mock network API; only service requests reach a real system (Google Sheets).
 - Answers that need tools take several seconds; the model fills the gap with a short spoken acknowledgement.
 - The Sheets backend serialises SR creation per relay instance; two relay instances writing at the same moment are handled by relabelling, not by a lock.
-- The voice-scenario evaluation (task completion, judge scores) has not been run end to end yet.
+- The voice-scenario evaluation (task completion, judge scores) was not built in time; Recall@5 and the spike are the measured evidence.

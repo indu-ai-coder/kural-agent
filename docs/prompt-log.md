@@ -983,3 +983,11 @@ How prompts evolved: runtime prompts (`/prompts`) and Claude Code task prompts (
 - Changed vs previous version: no prompt file changed (live_system_v7).
 - Measured effect: 2 new tests (two staggered calls → one batch with both ids, `tool` events still per call; a cancelled call is left out of its batch; the first failed before the change); full pytest 532 passed, 51 skipped; ruff clean. Cloud effect to hear after the relay redeploy. Not explained yet: the same session also called `propose_remote_fix` twice (13 s apart, identical; the guard returned the same pending action, decision 46).
 - Human review needed on: one Wi-Fi fix and one SR on the cloud after the redeploy: any sentence said twice?
+
+### 2026-12-06 00:45 IST · T24 DOC-1 (part 2) · tool-usage.md and eval-report.md from measured facts
+- Prompt given (excerpt): "Yes, fill both"
+- What I (Claude Code) did: `docs/tool-usage.md`: "What it did" for every tool from the code, deploy and logs; Google Antigravity removed (not used); ChatGPT listed (offline gold review only); a who-did-what section. `docs/eval-report.md`: summary filled only with measured values and their sources (Recall@5 on the reviewed gold, spike TTFA / noise / barge-in, browser flush, cost per turn, post-check coverage, read-back matches), "Not measured" elsewhere; prompt iterations v1 → v7 with their measured effect; failures and known gaps. While checking, found the eval judge harness was never built (only `prompts/eval_judge_v2.md`), so README and tool-usage now say so; README test count updated to 532.
+- Key decisions + why: no invented numbers; unmeasured rows stay visible as "Not measured" so a judge sees the gap.
+- Changed vs previous version: no prompt file changed.
+- Measured effect: n/a (docs).
+- Human review needed on: the who-did-what wording; CLAUDE.md §2 still describes the eval module as planned (replay + judge).
