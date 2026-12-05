@@ -967,3 +967,11 @@ How prompts evolved: runtime prompts (`/prompts`) and Claude Code task prompts (
 - Changed vs previous version: no prompt file changed.
 - Measured effect: n/a (docs). Test counts quoted from today's run: pytest 525 passed / 51 skipped; web 58 passed.
 - Human review needed on: add the video and LinkedIn links; the GenAI vs human split wording; a fresh-clone quickstart try if time allows.
+
+### 2026-12-05 21:15 IST · P-7 · SR IDs spoken digit by digit: `say_id` + live_system_v7 (decision 67)
+- Prompt given (excerpt): "SR confirmation to be read letter by letter its plays as twenty thousand and one"
+- What I (Claude Code) did: `guard.say_id()` spells an ID one character at a time (letters as letters, digits as English words, groups split at "-"); `_conclude` adds `say_id` to the committed `confirm_action` result; `outcome_text` includes it, so the late-result note and the UI-confirm note carry it; the `duplicate_open_sr` instruction says how to speak the open SR's ID. `CommittedResult.say_id` (optional) in models.py; contracts/data-models.md example updated. New `prompts/live_system_v7.md` (v6 untouched) and default `PROMPT_LIVE_SYSTEM=live_system_v7` (config, .env.example, .env.deploy.example, test_config).
+- Key decisions + why: decision 67. The spelling is built in code, so the model only has to repeat a string; v6 already asked for IDs digit by digit and the model still said "twenty thousand one".
+- Changed vs previous version: live_system_v6 → v7. Diff: the "numbers" rule now says IDs are not numbers, with two examples; after `committed`, say the ID exactly as `say_id` spells it, in every language. Everything else unchanged.
+- Measured effect: tests: 5 new `say_id` cases + committed result, late note and duplicate instruction assertions; full pytest 530 passed, 51 skipped; ruff clean. Voice effect not yet heard: check one SR on the cloud after the relay redeploy.
+- Human review needed on: listen to one SR and one remote fix on the cloud (Tamil and English reply); whether the model now also spells the service ID in the read-back (fine, but slower).

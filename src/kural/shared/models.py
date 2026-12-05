@@ -451,6 +451,7 @@ class ProposeResult(Lenient):
 class CommittedResult(Lenient):
     status: Literal["committed"] = "committed"
     external_id: str
+    say_id: str | None = None  # the ID spelled for speech: "S R, two zero zero zero one"
     url: str | None = None
     backend: Backend
     post_check: PostCheck | None = None

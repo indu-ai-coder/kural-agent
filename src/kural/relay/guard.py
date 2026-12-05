@@ -242,7 +242,7 @@ class ConfirmationGuard:
                 f"{dup} is already open for {target} ({req.team} team)",
                 reason="duplicate_open_sr",
                 instruction=f"Tell the engineer {dup} is already open for this, so no new SR is"
-                " raised. Don't propose it again.",
+                f' raised; say the ID as "{say_id(dup)}". Don\'t propose it again.',
             )
         for part in req.parts:
             if not any(i.part_no == part.part_no for i in await self.stock.lookup(part.part_no)):
@@ -424,6 +424,7 @@ class ConfirmationGuard:
         updates = {"external_id": external_id, "url": url, "backend": backend,
                    "post_check": post_check.model_dump() if post_check else None}  # fmt: skip
         out = {"status": "committed"} | {k: v for k, v in updates.items() if v is not None}
+        out["say_id"] = say_id(external_id)  # for the model only; not stored or sent to the screen
         return await self._finish(action, "committed", via, emit, out, updates)
 
     async def _keep_pending(self, action: PendingAction, emit: Emit | None, reason: str) -> None:
@@ -520,10 +521,24 @@ class ConfirmationGuard:
             )
 
 
+_DIGITS = dict(
+    zip("0123456789", "zero one two three four five six seven eight nine".split(), strict=True)
+)
+
+
+def say_id(external_id: str) -> str:
+    """How to speak an ID: one character at a time ("SR-20001" → "S R, two zero zero zero one").
+
+    The voice model otherwise reads the number part as a number ("twenty thousand one").
+    """
+    groups = [g for g in external_id.upper().split("-") if g]
+    return ", ".join(" ".join(_DIGITS.get(c, c) for c in g) for g in groups)
+
+
 def outcome_text(outcome: dict) -> str:
-    """Short, model-readable outcome (status, ID, reason, post-check)."""
+    """Short, model-readable outcome (status, ID, how to say it, reason, post-check)."""
     parts = [outcome.get("status") or outcome.get("error") or "unknown"]
-    for key in ("external_id", "reason"):
+    for key in ("external_id", "say_id", "reason"):
         if outcome.get(key):
             parts.append(f"{key} {outcome[key]}")
     if (check := outcome.get("post_check")) is not None:

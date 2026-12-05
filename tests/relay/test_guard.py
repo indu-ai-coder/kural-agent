@@ -10,7 +10,7 @@ from pathlib import Path
 import pytest
 
 from kural.relay.adapters.base import AdapterError
-from kural.relay.guard import ConfirmationGuard
+from kural.relay.guard import ConfirmationGuard, say_id
 from kural.relay.pending_store import MemoryPendingStore
 from kural.shared.models import (
     CommittedResult,
@@ -234,6 +234,7 @@ async def test_voice_yes_in_a_later_turn_commits_once_with_the_confirmation_id_a
     out = await rig.confirm(cid)
     CommittedResult.model_validate(out)
     assert out["external_id"] == "SR-20418" and out["backend"] == "mock"
+    assert out["say_id"] == "S R, two zero four one eight"  # spoken digit by digit
     ((_, req, key),) = rig.writes()
     assert key == cid and req.created_by == f"user-{UID_HASH}"  # never the raw uid
     stored = await rig.store.get(cid)
@@ -374,6 +375,7 @@ async def test_two_timeouts_mean_checking_then_the_background_check_reports_the_
     assert [c[2] for c in rig.writes()] == [cid, cid, cid]  # one key: the backend dedups
     (note,) = rig.notes
     assert "committed" in note and "SR-20418" in note and note.startswith("(System update")
+    assert "say_id S R, two zero four one eight" in note
     assert rig.statuses()[-1] == "committed"
 
 
@@ -527,6 +529,7 @@ async def test_a_duplicate_open_sr_is_refused_with_its_id(existing, payload, dup
         return
     assert out["status"] == "refused" and out["reason"] == "duplicate_open_sr"
     assert dup in out["detail"] and dup in out["instruction"] and rig.store.items == {}
+    assert say_id(dup) in out["instruction"]
 
 
 async def test_a_new_proposal_supersedes_the_previous_pending_one():
@@ -587,3 +590,18 @@ def test_no_adapter_write_calls_outside_the_guard_and_the_adapters():
         and not any(p.name == f and snippet in line for f, snippet in reviewed)
     ]
     assert offenders == [], offenders
+
+
+@pytest.mark.parametrize(
+    ("external_id", "spoken"),
+    [
+        ("SR-20001", "S R, two zero zero zero one"),
+        ("RA-0007", "R A, zero zero zero seven"),
+        ("SVC-88107", "S V C, eight eight one zero seven"),
+        ("CAB-C14", "C A B, C one four"),
+        ("", ""),
+    ],
+)
+def test_say_id_spells_ids_letter_by_letter_and_digit_by_digit(external_id, spoken):
+    """IDs are read one character at a time, never as numbers ("twenty thousand one")."""
+    assert say_id(external_id) == spoken

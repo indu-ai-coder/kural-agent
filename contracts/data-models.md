@@ -61,9 +61,11 @@ Keep them small; every token adds latency.
 {"confirmation_id":"ca_x1y2z3...","readback_text":"Raise a P1 SR to the fibre team for cabinet CAB-C14: splitter fault, 1 service down. Confirm?",
  "instruction":"Read this back in the user's language and wait for an explicit yes."}
 // confirm_action (success, service request)
-{"status":"committed","external_id":"SR-20418","url":"...","backend":"sheets"}
+{"status":"committed","external_id":"SR-20418","say_id":"S R, two zero four one eight","url":"...","backend":"sheets"}
+// say_id: the ID spelled for speech, one character at a time (decision 67); in the tool result and the
+// action_result_note only, never stored or sent to the screen. duplicate_open_sr instructions carry it too.
 // confirm_action (success, remote fix) — post_check is a fresh run_diagnostics done by the relay right after the fix
-{"status":"committed","external_id":"RA-0007","backend":"mock",
+{"status":"committed","external_id":"RA-0007","say_id":"R A, zero zero zero seven","backend":"mock",
  "post_check":{"flag":"ok","summary_en":"Wi-Fi on 5 GHz channel 36, 2 neighbours"}}
 // propose_* refused (validation or rate limit)
 {"status":"refused","reason":"rate_limited|validation","detail":"unknown service SVC-99999","instruction":"Tell the user briefly and ask how to proceed."}
