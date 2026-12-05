@@ -19,6 +19,9 @@ export function el<K extends keyof HTMLElementTagNameMap>(
   return node;
 }
 
+/** Fictional operator shown in the header and on the sign-in screen (no real company names). */
+export const OPERATOR = "Thendral Connect · Field Assist";
+
 export type Decide = (confirmationId: string, decision: "confirm" | "cancel") => void;
 
 export interface MainView {
@@ -45,9 +48,16 @@ export interface MainView {
 export function buildMain(howToTry: HTMLElement): MainView {
   const root = el("section", "", { id: "main", class: "main" });
 
-  // header: title + visited service, status pill, model and backend, mic controls, user
-  const title = el("h1", "Kural · Field service");
-  const pill = el("span", PILL_TEXT.idle, { class: "pill pill-idle", role: "status", "aria-live": "polite" });
+  // header: logo + wordmark, visited service, status pill, model and backend, mic controls, user
+  const logo = el("img", "", { src: "/kural-mark.svg", alt: "", class: "logo", width: "44", height: "44" });
+  const title = el("h1", "Kural");
+  const words = el("div", "", { class: "wordmark" });
+  words.append(title, el("span", OPERATOR, { class: "operator" }));
+  const visit = el("span", "", { class: "visit" });
+  visit.hidden = true;
+  const pillText = el("span", PILL_TEXT.idle);
+  const pill = el("span", "", { class: "pill pill-idle", role: "status", "aria-live": "polite" });
+  pill.append(el("span", "", { class: "dot", "aria-hidden": "true" }), pillText);
   const model = el("span", "", { class: "meta" });
   const backend = el("span", "", { class: "badge" });
   const mic = el("button", "🎙 Start", { class: "mic", "aria-label": "Start talking to Kural" });
@@ -60,7 +70,7 @@ export function buildMain(howToTry: HTMLElement): MainView {
   const signOut = el("button", "Sign out", { class: "link" });
   const header = el("header", "", { class: "bar" });
   const brand = el("div", "", { class: "brand" });
-  brand.append(title, pill);
+  brand.append(logo, words, visit, pill);
   const sys = el("div", "", { class: "sys" });
   sys.append(model, backend);
   const controls = el("div", "", { class: "controls" });
@@ -71,8 +81,10 @@ export function buildMain(howToTry: HTMLElement): MainView {
 
   const note = el("p", "", { class: "note", role: "status" });
 
-  // left: conversation, tool line, typed input
+  // left: conversation (with an empty state before the first turn), tool line, typed input
   const convo = el("ol", "", { class: "convo", "aria-label": "Conversation" });
+  const convoWrap = el("div", "", { class: "convo-wrap" });
+  convoWrap.append(convo, emptyState());
   const tools = el("p", "", { class: "tools", "aria-label": "Tool activity" });
   const text = el("input", "", { placeholder: "Type instead…", autocomplete: "off", "aria-label": "Type a question" });
   const send = el("button", "Send");
@@ -81,7 +93,7 @@ export function buildMain(howToTry: HTMLElement): MainView {
   typing.append(text, send);
   typing.onsubmit = (e) => e.preventDefault();
   const left = el("section", "", { class: "col left" });
-  left.append(el("h2", "Conversation"), convo, tools, typing);
+  left.append(el("h2", "Conversation"), convoWrap, tools, typing);
 
   // right: action card, sources, latency
   const card = el("section", "", { class: "card-slot", "aria-label": "Action" });
@@ -93,7 +105,9 @@ export function buildMain(howToTry: HTMLElement): MainView {
   const latency = el("section", "", { class: "latency" });
   latency.append(el("h2", "Latency"), chips, p50Line, hops);
   const right = el("section", "", { class: "col right" });
-  right.append(card, sourcesTitle, sources, latency);
+  const sourcesWrap = el("section", "", { class: "sources-wrap" });
+  sourcesWrap.append(sourcesTitle, sources);
+  right.append(card, sourcesWrap, latency);
 
   const grid = el("div", "", { class: "grid" });
   grid.append(left, right);
@@ -107,17 +121,20 @@ export function buildMain(howToTry: HTMLElement): MainView {
   help.open = true;
   help.append(el("summary", "How to try"), howToTry);
 
-  root.append(header, note, grid, help, debug);
+  const footer = el("footer", "Thendral Connect is a fictional operator. All services, tickets and people are demo data.", { class: "foot" });
+  root.append(header, note, grid, help, debug, footer);
 
   let selectedTurn: number | null = null;
 
   const view: MainView = {
     root, mic, ptt, end, text, send, who, signOut, note, micLevel, log,
     renderStatus(s) {
-      pill.textContent = `● ${PILL_TEXT[s.pill]}`;
+      pillText.textContent = PILL_TEXT[s.pill];
       pill.className = `pill pill-${s.pill}`;
-      title.textContent = s.serviceId ? `Kural · Field service · Visit ${s.serviceId}` : "Kural · Field service";
+      visit.textContent = s.serviceId ? `Visit ${s.serviceId}` : "";
+      visit.hidden = !s.serviceId;
       model.textContent = s.modelId ? `Live model ${s.modelId} · native audio` : "";
+      model.title = model.textContent; // the header may cut it short on narrow screens
       backend.textContent = s.backend ?? "";
       backend.hidden = !s.backend;
     },
@@ -127,10 +144,11 @@ export function buildMain(howToTry: HTMLElement): MainView {
     renderConversation(bubbles) {
       const nearBottom = convo.scrollHeight - convo.scrollTop - convo.clientHeight < 60;
       convo.replaceChildren(...bubbles.map(bubbleView));
+      convoWrap.classList.toggle("has-turns", bubbles.length > 0);
       if (nearBottom) convo.scrollTop = convo.scrollHeight;
     },
     renderSources(s, spoken) {
-      sourcesTitle.textContent = `Sources · ${s.items.length}`;
+      sourcesTitle.textContent = s.items.length > 0 ? `Sources · ${s.items.length}` : "Sources";
       sources.replaceChildren(...s.items.map((item) => {
         const li = el("li", "", { class: `source${mentioned(item, spoken) ? " used" : ""}` });
         const head = el("div", "", { class: "source-head" });
@@ -144,10 +162,18 @@ export function buildMain(howToTry: HTMLElement): MainView {
     },
     renderCard(c, decide) {
       card.replaceChildren();
-      if (c === null) return;
+      if (c === null) {
+        // keep the slot's space so a new card does not push the sources down mid-answer
+        card.className = "card-slot card-none";
+        card.append(
+          el("p", "No action pending", { class: "card-empty-title" }),
+          el("p", "Service requests and remote fixes appear here. Nothing changes until you confirm.", { class: "card-note" }),
+        );
+        return;
+      }
       card.className = `card-slot card-${c.status}`;
       const head = el("div", "", { class: "card-head" });
-      head.append(el("strong", ACTION_LABEL[c.actionType]), el("span", c.status.toUpperCase(), { class: "state" }));
+      head.append(el("strong", ACTION_LABEL[c.actionType]), el("span", c.status.toUpperCase(), { class: `state state-${c.status}` }));
       card.append(head, el("p", c.readback, { class: "readback" }));
       const outcome = outcomeLine(c);
       if (outcome) {
@@ -190,7 +216,20 @@ export function buildMain(howToTry: HTMLElement): MainView {
       hops.replaceChildren(...(row ? hopLines(row).map((l) => el("li", l)) : []));
     },
   };
+  view.renderConversation([]);
+  view.renderCard(null, () => undefined);
   return view;
+}
+
+/** Shown in the conversation panel until the first bubble arrives. */
+function emptyState(): HTMLElement {
+  const box = el("div", "", { class: "empty" });
+  box.append(
+    el("img", "", { src: "/kural-mark.svg", alt: "", class: "empty-mark", width: "56", height: "56" }),
+    el("p", "Press Start and speak, or type below", { class: "empty-title" }),
+    el("p", "Ask in Tamil, Tanglish or English. Kural answers aloud, shows its sources, and asks before it changes anything.", { class: "empty-sub" }),
+  );
+  return box;
 }
 
 function bubbleView(b: Bubble): HTMLLIElement {

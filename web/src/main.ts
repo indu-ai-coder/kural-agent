@@ -17,7 +17,7 @@ import { type Card, nextCard } from "./ui/action-card";
 import { type Sources, reduceSources } from "./ui/citations";
 import { type Bubble, agentText, reduceConversation } from "./ui/conversation";
 import { reduceLatency } from "./ui/latency";
-import { type MainView, buildMain, el } from "./ui/layout";
+import { type MainView, OPERATOR, buildMain, el } from "./ui/layout";
 import { type StatusState, type ToolActivity, initialStatus, reduceStatus, reduceTools, withPlayback } from "./ui/status";
 import { RelayClient } from "./ws";
 
@@ -36,11 +36,31 @@ function howToTry(): HTMLElement {
     el("h2", "How to try"),
     el("p", HOW_TO_TRY.what),
     el("p", HOW_TO_TRY.mic),
-    el("p", "Say or type, for example:"),
+    el("p", "Say or type, for example:", { class: "try-lead" }),
     list,
     el("p", HOW_TO_TRY.fictional, { class: "fictional" }),
   );
   return box;
+}
+
+/** Sign-in card: logo, operator, one-line value statement, the Google button. */
+function signInCard(signIn: HTMLButtonElement, message: HTMLElement): HTMLElement {
+  const card = el("div", "", { class: "signin-card" });
+  card.append(
+    el("img", "", {
+      src: "/kural-logo.svg",
+      alt: "Kural: குரல் · voice for field engineers",
+      class: "signin-logo",
+      width: "420",
+      height: "96",
+    }),
+    el("h1", "Kural sign-in", { class: "visually-hidden" }),
+    el("p", OPERATOR, { class: "operator" }),
+    el("p", "Ask in Tamil, Tanglish or English: hear the fix, see the source, raise the ticket, hands-free.", { class: "lead" }),
+    signIn,
+    message,
+  );
+  return card;
 }
 
 /** Everything the panels show, rebuilt from relay events. */
@@ -212,7 +232,14 @@ type MicState = "idle" | "live" | "ptt" | "talking";
 
 function setMic(view: MainView, s: MicState): void {
   const label: Record<MicState, string> = { idle: "🎙 Start", live: "■ Stop", ptt: "🎙 Hold to talk", talking: "🎙 Talking…" };
+  const spoken: Record<MicState, string> = {
+    idle: "Start talking to Kural",
+    live: "Stop the session",
+    ptt: "Hold to talk to Kural",
+    talking: "Talking: release when done",
+  };
   view.mic.textContent = label[s];
+  view.mic.setAttribute("aria-label", spoken[s]);
   view.mic.classList.toggle("live", s === "live" || s === "talking");
   view.mic.dataset["state"] = s;
   view.end.hidden = s === "idle";
@@ -224,7 +251,7 @@ function main(): void {
   const signInMsg = el("p", "", { role: "status" });
   const signIn = el("button", "Sign in with Google", { class: "google" });
   const signInScreen = el("section", "", { id: "sign-in" });
-  signInScreen.append(el("h1", "Kural"), el("p", "Voice assistant for telecom field engineers"), signInMsg, signIn, howToTry());
+  signInScreen.append(signInCard(signIn, signInMsg), howToTry());
   const view = buildMain(howToTry());
   view.root.hidden = true;
   root.append(signInScreen, view.root);
