@@ -119,7 +119,9 @@ async def test_grounded_only_when_search_knowledge_ran_and_retrieval_hops_add_up
     live = FakeLiveSession([
         WaitFor(lambda s: s.sent_text == ["q1"]),
         tool_call("search_knowledge", "fc-1", query_original="q", query_en="q"),
-        tool_call("search_knowledge", "fc-2", query_original="q", query_en="q"),
+        # different args: an identical second call would be answered from the dedupe cache
+        # (decision 60) and add no retrieval hops
+        tool_call("search_knowledge", "fc-2", query_original="q2", query_en="q2"),
         WaitFor(lambda s: len(s.tool_responses) == 2),
         agent_says("SOP padi..."), audio(), turn_complete(),
         WaitFor(lambda s: len(s.sent_text) == 2), agent_says("Seri."), audio(), turn_complete(),
