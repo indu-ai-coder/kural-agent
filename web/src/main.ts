@@ -49,10 +49,10 @@ function signInCard(signIn: HTMLButtonElement, message: HTMLElement): HTMLElemen
   card.append(
     el("img", "", {
       src: "/kural-logo.svg",
-      alt: "Kural: குரல் · voice for field engineers",
+      alt: "Kural: குரல்",
       class: "signin-logo",
-      width: "420",
-      height: "96",
+      width: "200",
+      height: "236",
     }),
     el("h1", "Kural sign-in", { class: "visually-hidden" }),
     el("p", OPERATOR, { class: "operator" }),

@@ -97,7 +97,7 @@ input[type="checkbox"] { width: 1.1rem; height: 1.1rem; accent-color: var(--bran
   box-shadow: var(--shadow-lift); padding: var(--s6) var(--s6) var(--s5); text-align: center;
   border-top: 5px solid var(--teal);
 }
-.signin-logo { display: block; width: min(100%, 22rem); height: auto; margin: 0 auto var(--s3); }
+.signin-logo { display: block; width: min(100%, 9.5rem); height: auto; margin: 0 auto var(--s3); }
 .signin-card .operator { margin: 0 0 var(--s3); }
 .lead { font-size: 1.15rem; margin: 0 auto var(--s5); max-width: 30rem; }
 #sign-in .google {

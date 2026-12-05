@@ -943,3 +943,11 @@ How prompts evolved: runtime prompts (`/prompts`) and Claude Code task prompts (
 - Changed vs previous version: no prompt file changed.
 - Measured effect: n/a (checked visually on the local sign-in page and a 16/32/44/56 px preview sheet).
 - Human review needed on: the header after sign-in on a phone; redeploy web and re-capture E53/E54.
+
+### 2026-12-05 19:55 IST · T16 polish · Stacked sign-in logo
+- Prompt given (excerpt): an image of the prototype logo: icon on top, "Kural" below, amber "குரல்" below that.
+- What I (Claude Code) did: `web/public/kural-logo.svg` is now the stacked lockup (200×236, centred); `main.ts` img size/alt updated; `.signin-logo` width 9.5 rem. Tagline removed from the logo (the card's lead line already says it).
+- Key decisions + why: match the prototype exactly; header stays horizontal (mark + "Kural") because a stacked logo does not fit the bar. Decision 65 row updated.
+- Changed vs previous version: no prompt file changed.
+- Measured effect: n/a (checked on the local sign-in page).
+- Human review needed on: redeploy web and re-capture E53.
