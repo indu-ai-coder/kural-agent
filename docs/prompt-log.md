@@ -935,3 +935,11 @@ How prompts evolved: runtime prompts (`/prompts`) and Claude Code task prompts (
 - Changed vs previous version: no prompt file changed.
 - Measured effect: n/a (to be checked on the next cloud run).
 - Human review needed on: TTFA after the change; whether v6 sounds friendlier on the cloud.
+
+### 2026-12-05 19:40 IST · T16 polish · App logo matches the prototype logo (decision 65)
+- Prompt given (excerpt): "In prototype kural logo is nice.. in UI its different"
+- What I (Claude Code) did: replaced `web/public/kural-mark.svg` (header, empty state) with the `docs/assets/logo/kural-icon.svg` design, rebuilt `kural-logo.svg` (sign-in) as mark + "Kural" + amber குரல் + tagline, redrew `favicon.svg` as a simplified bubble + three bars and re-rendered `favicon-32.png` with headless Edge. No TS/CSS change; gradient ids prefixed `kural-`.
+- Key decisions + why: same art as the deck and docs; the Tamil word uses #D97706 (darker than the deck's #F59E0B) so the large text stays ≥ 3:1 on white; the fork is dropped in the favicon because it is unreadable at 16 px.
+- Changed vs previous version: no prompt file changed.
+- Measured effect: n/a (checked visually on the local sign-in page and a 16/32/44/56 px preview sheet).
+- Human review needed on: the header after sign-in on a phone; redeploy web and re-capture E53/E54.
