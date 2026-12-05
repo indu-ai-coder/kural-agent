@@ -951,3 +951,11 @@ How prompts evolved: runtime prompts (`/prompts`) and Claude Code task prompts (
 - Changed vs previous version: no prompt file changed.
 - Measured effect: n/a (checked on the local sign-in page).
 - Human review needed on: redeploy web and re-capture E53.
+
+### 2026-12-05 20:10 IST · T16 polish · UI colours from the logo (decision 66)
+- Prompt given (excerpt): "UI can use same colors for the borders and headers to make it more attractive"
+- What I (Claude Code) did: `web/src/styles.css` only. Palette variables moved to the logo colours (brand-gradient, brand-fill, brand-line, indigo, amber); gradient border (padding-box/border-box, keeps the rounded corners) on `.bar`, `.col`, `.signin-card`, `.how-to-try`; `h2` in brand colour with an amber marker; mic and Google buttons use the cyan→indigo fill; teal edge on agent bubbles; help/debug boxes get a brand left edge; hard-coded blues replaced by variables.
+- Key decisions + why: button fill uses only the two darker gradient stops so white text stays ≥ 4.5:1; text colours checked against their backgrounds (brand on brand-soft ≈ 4.6:1, teal on white ≈ 5.5:1, brand-strong on white ≈ 7:1).
+- Changed vs previous version: no prompt file changed.
+- Measured effect: n/a (checked locally at 1280×800 and phone width).
+- Human review needed on: the signed-in screen on the cloud with live states (listening/speaking pills, action card); redeploy web and re-capture E53/E54.
