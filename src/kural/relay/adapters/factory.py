@@ -16,6 +16,8 @@ from kural.relay.adapters.mock import (
     OpsMockClient,
     is_local,
 )
+from kural.relay.adapters.sheets_client import SheetsClient
+from kural.relay.adapters.sheets_service_requests import SheetsServiceRequestAdapter
 from kural.shared.config import Settings
 
 
@@ -27,6 +29,15 @@ def ops_mock_client(settings: Settings, http: httpx.AsyncClient | None = None) -
     return OpsMockClient(http, token, write_timeout_s=settings.adapter_write_timeout_s)
 
 
+def sheets_client(settings: Settings) -> SheetsClient:
+    """Sheets client for SHEETS_SPREADSHEET_ID (ADC auth, adapter timeouts from config)."""
+    return SheetsClient(
+        settings.sheets_spreadsheet_id,
+        timeout_s=settings.adapter_timeout_s,
+        write_timeout_s=settings.adapter_write_timeout_s,
+    )
+
+
 def _not_built(kind: str, backend: str) -> NotImplementedError:
     return NotImplementedError(f"{kind}={backend} is not implemented yet")
 
@@ -34,9 +45,17 @@ def _not_built(kind: str, backend: str) -> NotImplementedError:
 def get_service_request_adapter(
     settings: Settings, http: httpx.AsyncClient | None = None
 ) -> ServiceRequestAdapter:
-    """ServiceRequestAdapter for SR_BACKEND (sheets arrives in T19)."""
+    """ServiceRequestAdapter for SR_BACKEND: ops-mock, or the Google Sheet (T19).
+
+    The Sheets adapter checks service IDs through the NetworkOpsAdapter (the service directory).
+    """
     if settings.sr_backend == "mock":
         return MockServiceRequestAdapter(ops_mock_client(settings, http))
+    if settings.sr_backend == "sheets":
+        netops = get_network_ops_adapter(settings, http)
+        return SheetsServiceRequestAdapter(
+            sheets_client(settings), settings.sheets_sr_range, netops.get_service
+        )
     raise _not_built("SR_BACKEND", settings.sr_backend)
 
 

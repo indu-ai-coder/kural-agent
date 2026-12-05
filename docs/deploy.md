@@ -46,7 +46,12 @@ What `relay` sets:
 
 Not in `all`:
 - **Ingest:** the knowledge base (`kb_chunks`, vector index) and seed data are already in this Firestore from the local runs (T05–T07). To re-run them: `uv run python -m kural.ingest.run --corpus data/corpus` and `uv run python scripts/seed.py`, with ADC pointing at the project.
-- **Sheets:** stays `SR_BACKEND=mock` / `STOCK_BACKEND=mock` (Phase 2).
+- **Sheets (T19, decision 62):** the relay gets `SR_BACKEND` and `SHEETS_SPREADSHEET_ID` from `.env.deploy` (example: `sheets`). The sheet must be shared with `kural-relay@<project>.iam.gserviceaccount.com` as Editor and the Sheets API enabled; the relay authenticates as its service account (no keys). Van stock (`STOCK_BACKEND`) and remote fixes (`NETOPS_BACKEND`) stay on ops-mock. Prepare or reset the sheet from the laptop:
+  ```powershell
+  uv run python scripts/sheets_setup.py           # tabs, headers, VanStock seed; prints the URL; safe to re-run
+  uv run python scripts/sheets_setup.py --reset   # before a demo take: clears SR rows, next SR is SR-20001
+  ```
+  With `SR_BACKEND=sheets`, the ops-mock `/ui/service-requests` page and `get_service.open_requests` do not see Sheets SRs (they count ops-mock's own); `get_open_requests` and the duplicate-SR rule read the sheet.
 
 ## Demo: opening the private ops-mock `/ui` pages
 ops-mock stays private. While recording, open a local authenticated tunnel with your own gcloud login:

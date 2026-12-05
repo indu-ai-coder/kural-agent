@@ -55,3 +55,4 @@ Screenshot naming: `docs/screenshots/E<nn>-<short-name>.png`
 | 49 | Day 3 | Claude Code · T17 | ops-mock Security tab "Require authentication" + its Permissions: kural-relay@ as Cloud Run Invoker | Cloud Run console → ops-mock → Security / Permissions | To capture |
 | 50 | Day 3 | Claude Code · T17 | Artifact Registry repo `kural` (relay, ops-mock images) and Firestore TTL policy on pending_actions.expires_at | Artifact Registry console; Firestore → Time-to-live | To capture |
 | 51 | Day 3 | Claude Code · T17 | https://kural-agent-indu.web.app signed in, a spoken answer on the cloud stack + Firebase Hosting release | Browser screenshot + Firebase console → Hosting | To capture |
+| 52 | Day 4 | Claude Code · T19 | "Kural Field Ops" sheet: the new SR row (SR-2000x) right after "sari, confirm", next to the action card whose link opened it | Sheet in a browser tab beside web.app | To capture |

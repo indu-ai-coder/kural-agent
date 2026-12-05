@@ -166,8 +166,9 @@ def test_factory_uses_config():
 
 
 def test_factory_rejects_backends_not_built_yet():
+    """SR_BACKEND=sheets exists since T19 (it needs a spreadsheet ID); STOCK_BACKEND=sheets not."""
     sheets = Settings(_env_file=None, sr_backend="sheets", stock_backend="sheets")
-    with pytest.raises(NotImplementedError, match="SR_BACKEND=sheets"):
+    with pytest.raises(ValueError, match="SHEETS_SPREADSHEET_ID"):
         get_service_request_adapter(sheets)
     with pytest.raises(NotImplementedError, match="STOCK_BACKEND=sheets"):
         get_stock_adapter(sheets)

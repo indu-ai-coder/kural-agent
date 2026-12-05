@@ -63,7 +63,7 @@
 | ✓ | Task | Owner | Notes |
 |---|---|---|---|
 | [ ] | Create "Kural Field Ops" Google Sheet, share with relay service account | You | 10 min |
-| [ ] | T19 Sheets ServiceRequestAdapter (only if checkpoint was green) | CC | |
+| [x] | T19 Sheets ServiceRequestAdapter (only if checkpoint was green) | CC | Done 5 Dec (decision 62): `SR_BACKEND=sheets`; SR-<20000+row> IDs, idempotency-key lookup, row deep link, `list_open` by service/cabinet; contract suite passes on a fake and live on the sheet; `scripts/sheets_setup.py [--reset]` |
 | [ ] | **Feedback:** `NETOPS_BACKEND=usp` adapter: TR-069/TR-369 (USP)-style parameter get/set against a device-management simulator; implements the `NetworkOpsAdapter` interface as of decision 32 (no further change) | CC | Only if the checkpoint was green; documents the path to live diagnostics |
 | [ ] | T21-lite timeouts + reconnect | CC | |
 | [ ] | T22 eval: 8 voice scenarios × quiet/noisy + judge | CC | Before the final report: re-run T07 once on the final corpus (decision 44). You spot-check ~20% of judge scores (20 min). `data/eval/voice_scenarios.yaml` started with V01 (two-turn: no-ID clip, then typed ID; a turn may be `text`) |

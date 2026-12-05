@@ -97,6 +97,9 @@ cmd_relay() {
   [[ -n "$mock_url" ]] || { echo "Deploy ops-mock first (./scripts/deploy.sh mock)." >&2; exit 1; }
   local origins="https://${PROJECT}.web.app,https://${PROJECT}.firebaseapp.com"
   [[ -n "${EXTRA_ORIGINS:-}" ]] && origins="${origins},${EXTRA_ORIGINS}"
+  if [[ "${SR_BACKEND:-mock}" == "sheets" && -z "${SHEETS_SPREADSHEET_ID:-}" ]]; then
+    echo "SR_BACKEND=sheets needs SHEETS_SPREADSHEET_ID in .env.deploy." >&2; exit 1
+  fi
   build relay Dockerfile.relay
   local env_file=".env.deploy.run.yaml"   # gitignored + not uploaded (.env.*)
   # --env-vars-file REPLACES all env vars, so nothing stale (e.g. an emulator host) survives.
@@ -117,7 +120,8 @@ LOG_LEVEL: "${LOG_LEVEL:-INFO}"
 ALLOWED_ORIGINS: "${origins}"
 OPS_MOCK_URL: "${mock_url}"
 OPS_MOCK_PUBLIC_URL: "${MOCK_PROXY_URL}"
-SR_BACKEND: "mock"
+SR_BACKEND: "${SR_BACKEND:-mock}"
+SHEETS_SPREADSHEET_ID: "${SHEETS_SPREADSHEET_ID:-}"
 STOCK_BACKEND: "mock"
 NETOPS_BACKEND: "mock"
 EOF
