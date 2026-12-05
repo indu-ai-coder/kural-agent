@@ -70,7 +70,7 @@ Engineers can interrupt Kural mid-sentence (barge-in), type instead of speaking,
 | Retriever (in the relay) | Vertex AI embeddings + Firestore vector search | Embeds `query_original` and `query_en` in one batch, runs a KNN search for each, merges with RRF, boosts the service's cabinet, keeps the sources varied. |
 | `src/kural/ops_mock` | Cloud Run (private) + Firestore | Mock field-operations API: services, diagnostics, remote fixes, van stock, SRs. |
 | Adapters | in the relay | `ServiceRequestAdapter` (`mock` or **`sheets`**), `StockAdapter`, `NetworkOpsAdapter` (mock only: there is no real network). |
-| `src/kural/ingest` | Cloud Run Job | Chunk, tag language, `summary_en` from Gemini Flash, embed, upsert to `kb_chunks` (43 docs → 100 chunks). |
+| `src/kural/ingest` | offline (Python run) | Chunk, tag language, `summary_en` from Gemini Flash, embed, upsert to `kb_chunks` (43 docs → 100 chunks). |
 | `src/kural/eval` | offline | Recall@5 on the gold queries; a WebSocket client for scenario replay. |
 
 **Only one LLM sits in the runtime hot path: the Live model.** There are no extra synthesis or translation calls at runtime; cross-language retrieval works because the model passes an English version of the query (`query_en`) to `search_knowledge`.

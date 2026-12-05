@@ -262,7 +262,7 @@ def build() -> str:
         290,
         150,
         "Google Sheets",
-        ["ServiceRequests tab", "VanStock tab", "real backend (phase 2)"],
+        ["ServiceRequests tab", "real SR backend (SR_BACKEND=sheets)", "van stock stays in ops-mock"],
         fill=GREEN_T,
         badge=badge_sheet,
     )
@@ -270,17 +270,16 @@ def build() -> str:
     # ---- bottom strip: offline build and data ----
     rect(30, 720, 1730, 115, GREY_T, LINE, r=14, dash=True)
     text(52, 750, "Offline: data and deploy", 15, "bold", MUTED)
-    icon("cloud_run", 1100, 765, 34)
-    text(1142, 780, "Ingest job (Cloud Run Jobs)", 15, "bold")
+    text(1142, 780, "Ingest (offline Python run)", 15, "bold")
     text(1142, 802, "chunk → Gemini Flash summary → embed", 13.5, color=MUTED)
     step("B", 64, 782, color=MUTED)
     icon("cloud_build", 92, 765, 34)
     text(134, 780, "Cloud Build", 15, "bold")
     icon("artifact_registry", 290, 765, 34)
     text(332, 780, "Artifact Registry", 15, "bold")
-    text(92, 822, "builds images → deploys relay, ops-mock, ingest to Cloud Run", 13.5, color=MUTED)
+    text(92, 822, "builds images → deploys relay and ops-mock to Cloud Run", 13.5, color=MUTED)
     text(560, 780, "Eval harness", 15, "bold")
-    text(560, 802, "Recall@5, voice replay, Gemini Pro judge", 13.5, color=MUTED)
+    text(560, 802, "Recall@5 on 20 gold queries", 13.5, color=MUTED)
 
     # ---- runtime arrows with step numbers ----
     arrow([(180, 190), (180, 248)], BLUE)  # 1 speak

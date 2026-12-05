@@ -38,8 +38,8 @@ uv run python scripts/build_architecture_diagram.py
 | 8 | Confirmation guard → Firestore | `propose_*` stores a pending action; the model reads back `readback_text` |
 | 9 | Guard → Google Sheets / Network Ops API | After "sari, confirm" passes the guard: SR created, or remote fix executed and re-checked (`post_check`) |
 | 10 | Voice relay → phone web app | Spoken result, transcript, sources, action card with SR ID or post-check, latency per turn |
-| A | Ingest job → Firestore | Offline: chunk, Gemini Flash summary, embed, write `kb_chunks` |
-| B | Cloud Build → Artifact Registry → Cloud Run | Offline: build images and deploy relay, ops-mock and ingest with least-privilege service accounts; no secrets |
+| A | Ingest (offline Python run) → Firestore | Offline: chunk, Gemini Flash summary, embed, write `kb_chunks` |
+| B | Cloud Build → Artifact Registry → Cloud Run | Offline: build images and deploy relay and ops-mock with least-privilege service accounts; no secrets |
 
 Mermaid version (renders on GitHub):
 
