@@ -39,6 +39,7 @@ class FakeLiveSession:
     sent_audio: list[bytes] = field(default_factory=list)
     sent_text: list[str] = field(default_factory=list)
     tool_responses: list[types.FunctionResponse] = field(default_factory=list)
+    tool_batches: list[list[str]] = field(default_factory=list)  # call ids per send_tool_response
 
     async def send_realtime_input(self, *, audio=None, text=None, **_: Any) -> None:  # noqa: ANN001
         if audio is not None:
@@ -49,6 +50,7 @@ class FakeLiveSession:
 
     async def send_tool_response(self, *, function_responses) -> None:  # noqa: ANN001
         self.tool_responses.extend(function_responses)
+        self.tool_batches.append([r.id for r in function_responses])
 
     async def receive(self):  # noqa: ANN201
         while self.script:
@@ -125,6 +127,12 @@ def interrupted() -> types.LiveServerMessage:
 def tool_call(name: str, call_id: str, **args: Any) -> types.LiveServerMessage:
     call = types.FunctionCall(id=call_id, name=name, args=args)
     return types.LiveServerMessage(tool_call=types.LiveServerToolCall(function_calls=[call]))
+
+
+def tool_calls(*calls: tuple[str, str, dict[str, Any]]) -> types.LiveServerMessage:
+    """One tool_call message carrying several function calls (name, id, args), as Gemini sends."""
+    fcs = [types.FunctionCall(id=cid, name=name, args=args) for name, cid, args in calls]
+    return types.LiveServerMessage(tool_call=types.LiveServerToolCall(function_calls=fcs))
 
 
 def resumption(handle: str) -> types.LiveServerMessage:

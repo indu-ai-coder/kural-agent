@@ -135,6 +135,7 @@ class LiveSessionManager:
         self._queue: asyncio.Queue[tuple[str, Any]] = asyncio.Queue(maxsize=QUEUE_FRAMES)
         self._go_away_deadline: float | None = None
         self._tool_tasks: dict[str, asyncio.Task] = {}
+        self._answers: set[asyncio.Task] = set()  # one per tool_call message (batched answers)
         self._reads = ReadCallCache()  # repeated read-only calls in a turn (decision 60)
         self._turn_ctx: TurnContext | None = None
         # T13: one latency event + one turns doc per user turn; session stats at close
@@ -242,9 +243,10 @@ class LiveSessionManager:
             for task in tasks:
                 task.cancel()
             await asyncio.gather(*tasks, return_exceptions=True)
-            for task in self._tool_tasks.values():
+            for task in [*self._tool_tasks.values(), *self._answers]:
                 task.cancel()
             self._tool_tasks.clear()
+            self._answers.clear()
         finished = done.pop()
         if finished.get_name() == "closed":
             return "client_closed"
@@ -285,8 +287,12 @@ class LiveSessionManager:
             self.metrics.usage(msg.usage_metadata)
         if msg.tool_call:
             self.metrics.activity()
-            for call in msg.tool_call.function_calls or []:
-                self._tool_tasks[call.id or ""] = asyncio.create_task(self._run_tool(live, call))
+            calls = msg.tool_call.function_calls or []
+            runs = [asyncio.create_task(self._run_tool(call)) for call in calls]
+            for call, run in zip(calls, runs, strict=True):
+                self._tool_tasks[call.id or ""] = run
+            if runs:
+                self._spawn_answer(live, runs)
         if msg.tool_call_cancellation:
             for call_id in msg.tool_call_cancellation.ids or []:
                 if task := self._tool_tasks.pop(call_id, None):
@@ -343,8 +349,24 @@ class LiveSessionManager:
             self._turn_spoken = f"{self._turn_spoken} {spoken}".strip()
             self.metrics.turn_complete(tools_in_flight=bool(self._tool_tasks))
 
-    async def _run_tool(self, live: Any, call: types.FunctionCall) -> None:
-        """Dispatch one function call and always answer it with its id."""
+    def _spawn_answer(self, live: Any, runs: list[asyncio.Task]) -> None:
+        task = asyncio.create_task(self._answer(live, runs))
+        self._answers.add(task)
+        task.add_done_callback(self._answers.discard)
+
+    async def _answer(self, live: Any, runs: list[asyncio.Task]) -> None:
+        """Answer every call of one tool_call message in ONE send_tool_response.
+
+        Sent one by one, the model can speak after the first answer and again after the next,
+        repeating itself. Cancelled calls are left out (the model already dropped them).
+        """
+        done = await asyncio.gather(*runs, return_exceptions=True)
+        responses = [r for r in done if isinstance(r, types.FunctionResponse)]
+        if responses:
+            await live.send_tool_response(function_responses=responses)
+
+    async def _run_tool(self, call: types.FunctionCall) -> types.FunctionResponse:
+        """Dispatch one function call; the response always carries the call's id."""
         name = tool_name(call.name)
         ctx = self.context()
         await self._send(ToolMsg(turn_id=ctx.turn, name=name, status="started"))
@@ -362,10 +384,9 @@ class LiveSessionManager:
         if ctx.metrics is not None:
             outcome = "refused" if result.get("status") == "refused" else status
             ctx.metrics.add_tool(name, ms, outcome)
-        response = types.FunctionResponse(id=call.id, name=call.name, response=result)
-        await live.send_tool_response(function_responses=[response])
         await self._send(ToolMsg(turn_id=ctx.turn, name=name, status=status, ms=ms))
         self._tool_tasks.pop(call.id or "", None)
+        return types.FunctionResponse(id=call.id, name=call.name, response=result)
 
     # ------------------------------------------------------------------ helpers
     def _start_turn(self) -> None:

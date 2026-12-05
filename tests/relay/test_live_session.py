@@ -27,6 +27,7 @@ from tests.fakes.fake_live import (
     interrupted,
     resumption,
     tool_call,
+    tool_calls,
     turn_complete,
     user_says,
 )
@@ -184,6 +185,61 @@ async def test_a_raising_dispatcher_still_answers():
     await until(lambda: live.tool_responses)
     await finish(mgr, task)
     assert live.tool_responses[0].id == "fc-2" and "error" in live.tool_responses[0].response
+
+
+async def test_parallel_calls_in_one_message_are_answered_together():
+    """Answering each call separately lets the model speak after the first answer and again
+    after the second (the repeated sentence seen on Cloud Run); one batch per message."""
+
+    class Staggered:
+        async def handle(self, name, args, ctx):  # noqa: ANN001
+            await asyncio.sleep(0.05 if name == "run_diagnostics" else 0)
+            return {"tool": name}
+
+    live = FakeLiveSession(
+        [
+            user_says("SVC-88112 wifi slow"),
+            tool_calls(
+                ("get_service", "fc-a", {"service_id": "SVC-88112"}),
+                ("run_diagnostics", "fc-b", {"service_id": "SVC-88112", "scope": "wifi"}),
+            ),
+        ]
+    )
+    mgr, sink, _ = await make(FakeConnect(live), Staggered())
+    task = asyncio.create_task(mgr.run())
+    await until(lambda: live.tool_batches)
+    await finish(mgr, task)
+    assert live.tool_batches == [["fc-a", "fc-b"]]
+    assert {r.id: r.response["tool"] for r in live.tool_responses} == {
+        "fc-a": "get_service",
+        "fc-b": "run_diagnostics",
+    }
+    assert [t.status for t in sink.of("tool")].count("ok") == 2  # the screen still sees each
+
+
+async def test_a_cancelled_call_is_left_out_of_its_batch():
+    class Slow:
+        async def handle(self, name, args, ctx):  # noqa: ANN001
+            if name == "search_knowledge":
+                await asyncio.sleep(10)
+            return {"tool": name}
+
+    live = FakeLiveSession(
+        [
+            tool_calls(
+                ("get_service", "fc-a", {"service_id": "SVC-88107"}),
+                ("search_knowledge", "fc-b", {"query_original": "q", "query_en": "q"}),
+            ),
+            types.LiveServerMessage(
+                tool_call_cancellation=types.LiveServerToolCallCancellation(ids=["fc-b"])
+            ),
+        ]
+    )
+    mgr, _, _ = await make(FakeConnect(live), Slow())
+    task = asyncio.create_task(mgr.run())
+    await until(lambda: live.tool_batches)
+    await finish(mgr, task)
+    assert live.tool_batches == [["fc-a"]]
 
 
 # ------------------------------------------------------------------ resumption and reconnects
