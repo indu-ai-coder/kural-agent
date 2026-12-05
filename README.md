@@ -7,7 +7,7 @@
 | | |
 |---|---|
 | **Live app** | https://kural-agent-indu.web.app (sign in with any Google account; all data is fictional) |
-| **Demo video** | _link added at submission_ |
+| **Demo video** | [Watch the 2.5-minute demo](https://drive.google.com/file/d/1yctKYaMtnG-wJubdDkRolmv5CVF8J9q_/view?usp=sharing) (Google Drive) |
 | **LinkedIn post** | _link added at submission_ |
 | **Event** | PromptWars / Build with AI, Challenge 1 (AI Knowledge & Decision Agent) |
 
