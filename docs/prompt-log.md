@@ -927,3 +927,11 @@ How prompts evolved: runtime prompts (`/prompts`) and Claude Code task prompts (
   - Not demonstrated: the lead sentence joining NOC chat + August ticket with dates. In both S01 v6 runs the model answered from get_service/diagnostics before `search_knowledge` returned (cold embed 2–6 s from the laptop), so the cabinet evidence was not in the reply. v5 shows the same race. Latency/grounding, not wording, is the limit here.
   - Tests: only tests/shared/test_config.py + test_prompts.py (no code change beyond the default); full suite not run (usage).
 - Human review needed on: re-run S01/S02 on Cloud Run (warm ops-mock; reset the mock line state first) and listen for the evidence-joined lead sentence; the S01 v6 run-2 spoken read-back without a pending action (does v6's "SR podren:" lead-in invite the model to paraphrase instead of calling propose?); the model speaking before search_knowledge returns.
+
+### 2026-12-05 18:35 IST · Demo prep · VAD silence passed to Cloud Run; prompt pin found
+- Prompt given (excerpt): "its not listening while I say … behaves rude. friendly helping mode venum"
+- What I (Claude Code) did: found the cloud relay still on `live_system_v5` (`.env.deploy` pinned it; v6 was never live) and `VAD_SILENCE_MS` not passed by `scripts/deploy.sh` (Cloud Run used the 500 ms default). Added `VAD_SILENCE_MS` to the relay env block (default 500) and `VAD_SILENCE_MS="900"` to `.env.deploy.example`.
+- Key decisions + why: 900 ms end-of-speech silence so a pause mid-sentence does not end the engineer's turn (costs ~0.4 s of TTFA); v6 persona to be deployed via `.env.deploy`.
+- Changed vs previous version: no prompt file changed.
+- Measured effect: n/a (to be checked on the next cloud run).
+- Human review needed on: TTFA after the change; whether v6 sounds friendlier on the cloud.
