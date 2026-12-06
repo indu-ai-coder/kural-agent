@@ -1,6 +1,6 @@
 # Architecture
 
-> Status: **as built and deployed (6 Dec 2026)**: relay and ops-mock on Cloud Run (us-central1), web on Firebase Hosting, runtime prompt `live_system_v9`, `gemini-3.8-live`. Measured numbers are in §8 and [eval-report.md](eval-report.md); the full design write-up is [Kural-Design-Document.docx](Kural-Design-Document.docx).
+> Status: **as built and deployed (6 Dec 2026)**: relay and ops-mock on Cloud Run (us-central1), web on Firebase Hosting, runtime prompt `live_system_v9`, `gemini-3.8-live`. Measured numbers are in §8 and [eval-report.md](eval-report.md).
 
 ## 1. Target user and setting
 Field engineers of "Thendral Connect", a **fictional** broadband and DTH operator in Tamil Nadu (Chennai South zone). They fix fibre broadband (FTTH), home Wi-Fi and DTH TV faults at customers' homes, at street cabinets and on poles, and they move between customer visits in vans. Their hands are busy (ladder, splicing kit, dish alignment), the setting is noisy (traffic, rain, generators), and they speak Tamil, Tanglish or English. The knowledge they need is spread across English SOPs and device manuals, English trouble tickets, Tamil/Tanglish NOC and field-team chats, and a mixed-language KMS wiki.

@@ -28,3 +28,7 @@ service-account*.json
 
 # Firebase CLI deploy cache
 .firebase/
+
+# Design document: kept local only (owner decision, 6 Dec)
+docs/Kural-Design-Document.docx
+docs/Kural-Design-Document.pdf
