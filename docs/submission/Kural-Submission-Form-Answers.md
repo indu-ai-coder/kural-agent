@@ -37,7 +37,7 @@ With Maha: replace the last sentence with "Maha and I made the product calls and
 File: `docs/submission/Kural-Prototype-Deck.pdf` (12 slides, 0.9 MB, on the event template). Editable source: `Kural-Prototype-Deck.pptx`.
 
 ## LinkedIn post (if the form asks for it)
-Post link: _paste after posting_
+Post link: https://lnkd.in/p/ge4J7bFm
 
 ---
 

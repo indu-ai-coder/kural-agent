@@ -8,7 +8,7 @@
 |---|---|
 | **Live app** | https://kural-agent-indu.web.app (sign in with any Google account; all data is fictional) |
 | **Demo video** | [Watch the 2.5-minute demo](https://drive.google.com/file/d/1yctKYaMtnG-wJubdDkRolmv5CVF8J9q_/view?usp=sharing) (Google Drive) |
-| **LinkedIn post** | _link added at submission_ |
+| **LinkedIn post** | [Read the post](https://lnkd.in/p/ge4J7bFm) |
 | **Event** | PromptWars / Build with AI, Challenge 1 (AI Knowledge & Decision Agent) |
 
 "Thendral Connect" is a **fictional** operator. There are no real customers, operators, brands or people anywhere in the corpus, seed data or logs. Customers are identified only by service ID (for example `SVC-88107`).
