@@ -262,7 +262,11 @@ def build() -> str:
         290,
         150,
         "Google Sheets",
-        ["ServiceRequests tab", "real SR backend (SR_BACKEND=sheets)", "van stock stays in ops-mock"],
+        [
+            "ServiceRequests tab",
+            "real SR backend (SR_BACKEND=sheets)",
+            "van stock stays in ops-mock",
+        ],
         fill=GREEN_T,
         badge=badge_sheet,
     )
