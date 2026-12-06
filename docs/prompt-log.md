@@ -999,3 +999,11 @@ How prompts evolved: runtime prompts (`/prompts`) and Claude Code task prompts (
 - Changed vs previous version: v7 → v8, one added line; everything else unchanged.
 - Measured effect: tests/shared 55 passed. Pronunciation to be heard on the cloud after the relay redeploy (DTH re-recording).
 - Human review needed on: listen to "Gindi" in the DTH take; if it still says "Gwin-dee", typing the question also works.
+
+### 2026-12-06 09:00 IST · P-9 · live_system_v8 → v9: say "Van eleven", not "Velan" (decision 70)
+- Prompt given (excerpt): "van is coming back velan" → "have u redeployed with velan fix"
+- What I (Claude Code) did: new `prompts/live_system_v9.md` (v8 untouched) with one rule under "Language and script": van locations (VAN-07, VAN-11) are said "Van" + number in every language, வேன் 11 in Tamil script, never another word. Default `PROMPT_LIVE_SYSTEM=live_system_v9` (config, .env.example, .env.deploy.example, test_config).
+- Key decisions + why: decision 70.
+- Changed vs previous version: v8 → v9, one added line; everything else unchanged.
+- Measured effect: tests/shared 55 passed. To be heard in the DTH re-recording after the relay redeploy.
+- Human review needed on: "Van eleven" in the DTH take.
