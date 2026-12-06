@@ -166,7 +166,7 @@ All figures are assumptions to validate with an operator. Full model: [docs/roi.
 
 **The human** chose the problem and the users, designed the field scenarios, reviewed the generated corpus and the gold queries, made the gate decision on the Live model, approved every design decision, ran the deploys and tested by voice. **Claude Code** wrote the code, tests, prompts and docs from task prompts, measured and reported results, and logged every task. Each decision records who made it: [docs/decisions.md](docs/decisions.md). Tool statement: [docs/tool-usage.md](docs/tool-usage.md).
 
-Runtime prompts are versioned files (`prompts/live_system_v1.md` … `v6.md`), never edited in place; each change and its measured effect is in [docs/prompt-log.md](docs/prompt-log.md).
+Runtime prompts are versioned files (`prompts/live_system_v1.md` … `v9.md`; v9 is live), never edited in place; each change and its effect is in [docs/prompt-log.md](docs/prompt-log.md).
 
 ---
 
