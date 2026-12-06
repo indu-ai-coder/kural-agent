@@ -24,14 +24,14 @@ Every number below comes from [docs/eval-report.md](docs/eval-report.md), [docs/
 | Retrieval Doc Recall@5 / Chunk Recall@5 | **0.98 / 0.86** (18 answerable gold queries, human-reviewed) | eval-report, T07 re-run |
 | Cross-language retrieval, English query → Tamil chat | **1.00** of gold chunks in the top 5 | eval-report |
 | Cross-language retrieval, Tamil/Tanglish query → English SOP | 0.72 (chunk) | eval-report |
-| Time to first audio (TTFA), answers without tools, p50 quiet / street noise | **1.28 s / 1.26 s** (`gemini-3.8-live`, 10 clips each, laptop in Chennai → us-central1) | spike-report, T02 |
+| Time to first audio (TTFA), answers without tools, p50 | **1.28 s / 1.26 s** quiet / street noise (Day-1 test, 10 clips each); **1.65 s on Cloud Run** (74 real turns, 900 ms end-of-speech wait) | spike-report T02; eval-report (Cloud Run sessions) |
 | Understood in ~10 dB street noise | 10/10 clips (vs 8/10 for the 2.5 Flash native-audio model) | spike-report |
 | Barge-in: model stops, p50 / browser playback flushed | **481 ms** (5/5) / **0.2 ms** after the `interrupted` event | spike-report T03, prompt-log T14 |
-| Answers that need tool calls (diagnostics + knowledge search) | 4–7 s TTFA from the laptop; not yet re-measured on Cloud Run | prompt-log T14 |
-| Cloud smoke test on Cloud Run | Raise (SR committed) and Fix (remote fix committed + post-check) both pass | prompt-log T18 |
+| Answers that need tool calls (diagnostics + knowledge search), Cloud Run | **3.0 s p50 / 6.6 s p95** (92 real turns); the tools themselves take 0.13–0.25 s p50 each | eval-report (Cloud Run sessions) |
+| Sessions on Cloud Run (4–6 Dec) | 33 of 48 ended resolved (16) or with an SR raised (17); the rest were tests and partial takes | eval-report (Cloud Run sessions) |
 | Writes without a confirmed read-back | Prevented in code by `ConfirmationGuard` (deterministic, unit-tested); no LLM decides | [contracts/data-models.md](contracts/data-models.md) |
-| Model cost per turn | 0.2 → 1.1 US cents per turn as the conversation grows (usage metadata); design estimate ₹3.0–4.3 per resolved query | prompt-log T13, [docs/roi.md](docs/roi.md) |
-| Automated tests | 532 Python tests passed (51 skipped: live/emulator), 58 web tests passed; ruff + ESLint clean | `uv run pytest -q`, `npm test` |
+| Model cost per turn, Cloud Run | **1.24 US cents p50** (≈ ₹1.1; 211 real turns); design estimate ₹3.0–4.3 per resolved query | eval-report, [docs/roi.md](docs/roi.md) |
+| Automated tests | 535 Python tests passed (51 skipped: live/emulator), 58 web tests passed; ruff + ESLint clean | `uv run pytest -q`, `npm test` |
 
 Not yet measured: voice-scenario task completion, LLM-judge groundedness and language-match rates. The 20 × 2 voice scenarios and a judge prompt exist, but the end-to-end voice eval and the judge harness were not built in time.
 
@@ -54,6 +54,16 @@ The knowledge an engineer needs is spread across English SOPs and device manuals
 | **Know** | "SVC-88107, ONT la LOS red light, customer offline. Enna pannanum?" | Searches SOPs, manuals, tickets, NOC chats and the wiki **in the spoken language and in English at once**, merges the results, answers in the engineer's language with safety first, and shows the sources (a Tamil NOC chat card is marked TA). |
 | **Raise** | "C-14 cabinet la splitter fault. Fibre team-ku P1 SR podu." | Checks for an open SR, checks van stock if parts are needed, reads the SR back word for word, and on "sari, confirm" creates it in **Google Sheets** and says the SR ID. |
 | **Fix** | "Wi-Fi slow nu solraanga. Remote-a check panni fix pannu." | Runs read-only diagnostics, proposes a remote fix, reads it back, executes it after the "yes", **re-checks the line** and says before → after. If the fix didn't work, it proposes an SR. |
+
+| Know: fibre (SVC-88107) | Know: DTH in Tamil (SVC-88124) |
+|---|---|
+| ![Know, fibre](docs/screenshots/E54-know-fibre-svc88107.png) | ![Know, DTH](docs/screenshots/E55-know-dth-svc88124.png) |
+| **Raise: P1 SR, spoken yes, SR-20001** | **Fix: remote fix verified by the post-check** |
+| ![Raise](docs/screenshots/E56-raise-sr-20001.png) | ![Fix](docs/screenshots/E57-fix-verified-svc88112.png) |
+
+The SR lands as a row in Google Sheets, the real system of record:
+
+![SR-20001 in Google Sheets](docs/screenshots/E52-sheet-sr-row.png)
 
 Engineers can interrupt Kural mid-sentence (barge-in), type instead of speaking, and see the transcript, sources, action card and per-turn latency on screen.
 
@@ -199,6 +209,6 @@ handoff/             the task prompts the build followed
 
 ## Known limitations
 - Remote fixes run against a mock network API; only service requests reach a real system (Google Sheets).
-- Answers that need tools take several seconds; the model fills the gap with a short spoken acknowledgement.
+- Answers that need tools take about 3 s (p50) and up to 6.6 s (p95) on Cloud Run; spoken read-backs dropped a detail in 11 of 34 cloud checks (the screen card is always exact).
 - The Sheets backend serialises SR creation per relay instance; two relay instances writing at the same moment are handled by relabelling, not by a lock.
 - The voice-scenario evaluation (task completion, judge scores) was not built in time; Recall@5 and the spike are the measured evidence.

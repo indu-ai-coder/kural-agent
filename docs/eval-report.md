@@ -13,15 +13,42 @@ Only measured values are filled in; each row says where the number comes from. "
 | Language match | ≥ 95% | Not measured as a rate | Spike: `gemini-3.8-live` answered English questions in English and Tamil in Tamil; 2.5 Flash answered English questions in Tamil (2/2) |
 | Intent + slot accuracy (quiet / noisy) | ≥ 85% | Not measured | Voice-scenario eval not built in time |
 | Grounded and cited (judge) | ≥ 85% | Not measured | Judge prompt drafted (`prompts/eval_judge_v2.md`); harness not built |
-| Task completion | ≥ 85% | Not measured as a rate | Cloud smoke test (T18): S01 Raise and S02 Fix both completed end to end; demo rehearsals on 5 Dec completed SRs, a cabinet SR and a remote fix |
+| Task completion | ≥ 85% | Not measured as a scenario rate; **33 of 48 cloud sessions (69 %) ended resolved (16) or escalated to an SR (17)** | Cloud Run sessions 4–6 Dec (`scripts/cloud_metrics.py`), which include rehearsals, partial tests and sign-in checks, so this is a lower bound, not a scenario eval. Cloud smoke test (T18): S01 Raise and S02 Fix both completed end to end |
 | Unconfirmed writes (SRs + remote fixes) | 0 | **0 possible by construction** | Writes only through `confirm_action` → `ConfirmationGuard` (deterministic): same-turn yes, negations, expired or superseded actions are refused; covered by `tests/relay/test_guard.py` + `test_guard_tokens.py` |
-| Read-back said word for word | — | 4/4 judged sessions matched (P-3, local); 1 of 2 cloud sessions on 5 Dec matched | Mismatch logged as `readback check matched=False` (the model dropped "P2" and the service ID) |
+| Read-back said word for word | — | 4/4 judged sessions matched (P-3, local); **cloud: 23 of 34 checks matched (68 %)** | Cloud Run 4–6 Dec. A mismatch means the spoken read-back dropped or changed an ID, team or priority (e.g. "P2"); the screen card is always exact and the guard only commits the action on the card |
 | Remote fixes verified by post-check | 100% have a post_check | **100%** (every committed fix runs fresh diagnostics in the guard) | S02: RA committed, post_check ok "Wi-Fi on 5 GHz channel 36, 2 neighbours" |
 | Barge-in stop p50 | < 500 ms | **481 ms** model (5/5, spike T03); **0.2 ms** browser playback flush after `interrupted` (T14) | |
-| TTFA plain p50 (quiet / street) | < 1.0 s | **1.28 s / 1.26 s** | Spike T02, 10 clips each, laptop in Chennai → us-central1, VAD 500 ms (now 900 ms on Cloud Run, ≈ +0.4 s) |
-| TTFA grounded (with tools) | < 2.5 s | 4–7 s typical, up to 10 s | Laptop → us-central1 (T14); includes get_service + run_diagnostics + search before the model speaks. Not re-measured on Cloud Run |
+| TTFA plain p50 (quiet / street) | < 1.0 s | **1.28 s / 1.26 s** (spike); **Cloud Run: 1.65 s p50, 4.11 s p95 (n = 74)** | Spike T02: 10 clips each, laptop → us-central1, VAD 500 ms. Cloud: real sessions, client-measured, VAD 900 ms (≈ +0.4 s); relay-side first audio p50 1.10 s |
+| TTFA grounded (with tools) | < 2.5 s | **Cloud Run: 3.04 s p50, 6.63 s p95 (n = 92)**; confirmation turns 2.76 s p50 | Real sessions 4–6 Dec, client-measured; includes the tool calls (search 243 ms p50, get_service 169 ms, diagnostics 130 ms) before the model speaks. Target not met; see Failures |
 | Retrieval latency p50 / p95 | — | 1357 / 1492 ms | adopted+en, laptop → us-central1 (embed 453 + KNN 910 ms p50); in-region is lower |
-| Model cost | ≈ ₹3.0–4.3 per resolved query | **0.2 → 1.1 US cents per turn** (≈ ₹0.2–0.9) | From usage metadata (T13): input text tokens 3,052 → 7,048 → 10,308 over 3 turns, as the context is billed again each turn; per-query total not measured |
+| Model cost | ≈ ₹3.0–4.3 per resolved query | **Cloud Run: 1.24 US cents per turn p50, 1.38 mean (n = 211)** (≈ ₹1.1–1.2) | From usage metadata on real sessions; cost grows with conversation length because the context is billed again each turn (T13: input text tokens 3,052 → 7,048 → 10,308 over 3 turns) |
+
+## Cloud Run sessions (4–6 Dec, measured)
+_From `scripts/cloud_metrics.py --since 2026-12-04T16:00Z`: 211 user turns in 48 sessions on the deployed relay (Cloud Run, us-central1)._
+
+| Turn type | n (client TTFA) | TTFA p50 / p95 (s) | relay first audio p50 (s) |
+|---|---|---|---|
+| No tools | 74 | 1.65 / 4.11 | 1.10 |
+| Tools (reads / proposals) | 92 | 3.04 / 6.63 | 2.13 |
+| Confirmation (write) | 31 | 2.76 / 3.51 | 2.33 |
+
+| Tool | n | p50 / p95 (ms) |
+|---|---|---|
+| check_van_stock | 8 | 172 / 255 |
+| confirm_action | 32 | 644 / 1384 |
+| get_open_requests | 18 | 401 / 1856 |
+| get_service | 52 | 169 / 765 |
+| propose_remote_fix | 10 | 166 / 407 |
+| propose_service_request | 29 | 623 / 1644 |
+| run_diagnostics | 34 | 130 / 377 |
+| search_knowledge | 43 | 243 / 447 |
+
+- Model cost per turn: p50 1.24 US cents, mean 1.38 (n = 211).
+- Session outcomes: {'escalated': 17, 'resolved': 16, 'open': 15}.
+- Actions still in Firestore by type and final status: {'create_service_request:cancelled': 3, 'create_service_request:committed': 10, 'create_service_request:pending': 2, 'remote_fix:committed': 2}.
+- Read-back checks: 34, mismatches: 11.
+
+These are all real sessions on the deployed stack since the first cloud deploy (rehearsals, demo takes and tests), not a scripted scenario set. TTFA is the client-side time from the end of the engineer's speech to the first reply audio (decision 16). Re-run with `uv run python scripts/cloud_metrics.py --since 2026-12-04T16:00:00Z --markdown`.
 
 ## Test sets
 - `data/eval/gold_queries.jsonl`: 20 text queries with gold chunk IDs (4-day scope; 18 answerable + 2 unanswerable; 10 with a service ID)
@@ -38,13 +65,15 @@ Details and excerpts: [prompt-log.md](prompt-log.md). Single runs unless stated;
 | v4 → v5 (P-3) | Say the guard's `readback_text` word for word | Read-back matched 4/4 judged sessions |
 | v5 → v6 (P-6) | Senior-engineer persona: diagnosis and why first, one next step, proactive SR | Proactive SR in the same turn on S01; read-back still word for word (typed runs) |
 | v6 → v7 (P-7) | IDs spoken one character at a time, using `say_id` from the tool result | Cloud: "SR twenty thousand one" → "S R, two zero zero zero one" |
+| v7 → v8 (P-8) | Guindy said "Gindi" (கிண்டி) | Checked by ear in the 6 Dec demo take |
+| v8 → v9 (P-9, live) | VAN-11 said "Van eleven" (வேன் 11), not "Velan" | Checked by ear in the 6 Dec demo take |
 
 Relay fixes that changed what the engineer hears (code, not prompt): duplicate read-only tool calls answered from a cache (decision 60); parallel tool calls answered in one response so Kural doesn't repeat a sentence (decision 68).
 
 ## Failures and known gaps
-- **Tool-heavy turns are slow** (4–10 s from the laptop): get_service, run_diagnostics and search run before the model speaks. Cloud Run numbers still to measure.
+- **Tool-heavy turns are slow:** 3.0 s p50 and 6.6 s p95 on Cloud Run (target 2.5 s). The tools themselves are fast (search 243 ms, get_service 169 ms, diagnostics 130 ms p50); most of the time is the model's two passes (decide the calls, then answer) plus the 900 ms end-of-speech silence.
 - **The model sometimes answers before `search_knowledge` returns**, so the cabinet evidence (NOC chat, August ticket) is missing from the first answer; asking "evidence irukka?" brings it in.
-- **Read-back paraphrase:** one cloud session on 5 Dec dropped "P2" and the service ID from the spoken read-back. The screen card is always exact, and the guard only ever commits the action on the card.
+- **Read-back paraphrase:** 11 of 34 cloud read-back checks (32 %) dropped or changed a detail (for example "P2" or the service ID) in the spoken read-back. The screen card is always exact, and the guard only ever commits the action on the card.
 - **Repeated sentences** seen on 5 Dec (parallel tool answers) are fixed by decision 68; the same session also proposed the same fix twice (no second action was created).
 - **Unanswerable queries** are handled by the prompt, not by a retrieval threshold (0/2 empty results).
 - **Not built:** the voice-scenario eval and the LLM judge.

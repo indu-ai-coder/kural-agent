@@ -20,7 +20,7 @@
 
 | Tool | Where it's used | Why selected | What it did | Alternatives considered | Approved? |
 |---|---|---|---|---|---|
-| **Claude Code** | The whole repo; every task is logged in [prompt-log.md](prompt-log.md) | Approved for the event; strong at multi-file work with tests | Wrote the code, tests (532 Python + 58 web), runtime prompts v1–v7, contracts, deploy scripts and docs from the task prompts; ran the spike and the Recall@5 eval; read Cloud Run logs to find bugs (e.g. repeated speech, decision 68) | Gemini Code Assist | ✅ confirmed |
+| **Claude Code** | The whole repo; every task is logged in [prompt-log.md](prompt-log.md) | Approved for the event; strong at multi-file work with tests | Wrote the code, tests (535 Python + 58 web), runtime prompts v1–v7, contracts, deploy scripts and docs from the task prompts; ran the spike and the Recall@5 eval; read Cloud Run logs to find bugs (e.g. repeated speech, decision 68) | Gemini Code Assist | ✅ confirmed |
 | **Claude (chat, project coach)** | Stages 1–7 design and planning | Structured architecture coaching | Requirements breakdown, option scoring, architecture and prompt-flow diagrams, the build plan and the `handoff/` task prompts | — | ✅ |
 | **ChatGPT** | Offline only: `data/eval/gold_queries.jsonl` review | A second opinion on the eval gold set | Suggested corrections to the 20 gold queries; Claude Code applied and adjusted them, the human approved. Not used in the product | — | used offline on eval data only |
 

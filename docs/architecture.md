@@ -1,12 +1,12 @@
 # Architecture
 
-> Status: design baseline (Stage 4, re-scoped to telecom field service by decisions 21–22). DOC-1 on Day 6 updates it with as-built details and measured numbers.
+> Status: **as built and deployed (6 Dec 2026)**: relay and ops-mock on Cloud Run (us-central1), web on Firebase Hosting, runtime prompt `live_system_v9`, `gemini-3.8-live`. Measured numbers are in §8 and [eval-report.md](eval-report.md); the full design write-up is [Kural-Design-Document.docx](Kural-Design-Document.docx).
 
 ## 1. Target user and setting
 Field engineers of "Thendral Connect", a **fictional** broadband and DTH operator in Tamil Nadu (Chennai South zone). They fix fibre broadband (FTTH), home Wi-Fi and DTH TV faults at customers' homes, at street cabinets and on poles, and they move between customer visits in vans. Their hands are busy (ladder, splicing kit, dish alignment), the setting is noisy (traffic, rain, generators), and they speak Tamil, Tanglish or English. The knowledge they need is spread across English SOPs and device manuals, English trouble tickets, Tamil/Tanglish NOC and field-team chats, and a mixed-language KMS wiki.
 
 ## 2. Operational friction
-On a typical fault the engineer searches the KMS on a phone in English, calls the NOC or a senior colleague, waits on hold for a remote check, then fills an SR form in another app. Estimated time lost is 10–15 minutes per customer visit, and faults that could have been fixed remotely or diagnosed correctly often turn into **repeat visits**. Day 6 replaces these estimates with measured or sourced figures.
+On a typical fault the engineer searches the KMS on a phone in English, calls the NOC or a senior colleague, waits on hold for a remote check, then fills an SR form in another app. Estimated time lost is 10–15 minutes per customer visit, and faults that could have been fixed remotely or diagnosed correctly often turn into **repeat visits**. (The 10–15 minutes is an estimate to validate with an operator; see [roi.md](roi.md).)
 
 ## 3. Three use cases
 | Use case | Example (Tanglish) | Tools | Outcome |
@@ -66,7 +66,7 @@ flowchart LR
     MOCK["Cloud Run: ops-mock<br/>services, diagnostics, remote fixes,<br/>van stock, SRs"]
     SHEETS["Google Sheets API<br/>service requests + van stock"]
   end
-  ING["Cloud Run Job: ingest"]
+  ING["Ingest (offline Python run)"]
 
   MIC -->|WSS PCM| SM
   TXT -->|WSS text| SM
@@ -81,7 +81,7 @@ flowchart LR
   TD -->|reads: service, diagnostics, stock, open SRs| MOCK
   TD --> CG --> FS
   CG -->|SR create, remote fix| MOCK
-  CG -. phase 2 SRs .-> SHEETS
+  CG -->|SR create| SHEETS
   MET --> FS
   ING --> EMB
   ING --> FS
@@ -177,8 +177,35 @@ sequenceDiagram
 | Retriever | Dual-query KNN + RRF, service-tag and cabinet boost | Vertex AI embeddings + Firestore vector search | Fast, one database |
 | Guard | Two-step write gating, domain validation, post-check after remote fixes | Python + Firestore | Safety enforced in code |
 | Adapters | SRs + van stock (mock / Google Sheets); network ops (mock) | Cloud Run ops-mock + Sheets API | Switch by config; no secrets (service-account auth) |
-| Ingest | Chunk, enrich, embed | Cloud Run Job + Gemini Flash | Repeatable |
-| Eval | Recall, voice replay, judge | Python + Gemini Pro | Evidence |
+| Ingest | Chunk, enrich, embed | Offline Python run + Gemini Flash | Repeatable; re-run skips unchanged chunks |
+| Eval | Recall@5 on reviewed gold questions; cloud session metrics (`scripts/cloud_metrics.py`) | Python | Evidence |
 
-## 8. Non-functionals
-See the Stage 4 design: latency budget, failure modes, security. Privacy addition for this domain: services are referenced only by service ID; no customer names, phone numbers or addresses exist in the seed data, corpus, logs or Sheets. DOC-1 replaces estimates with measured values from `docs/eval-report.md`.
+## 8. Non-functionals (as built, measured)
+
+### Latency (Cloud Run, real sessions 4–6 Dec; `scripts/cloud_metrics.py`)
+| Turn type | n | Time to first audio p50 / p95 | Notes |
+|---|---|---|---|
+| No tools | 74 | 1.65 s / 4.11 s | includes the 900 ms end-of-speech wait (`VAD_SILENCE_MS`) |
+| With tools (reads / proposals) | 92 | 3.04 s / 6.63 s | tools are fast (search 243 ms, get_service 169 ms, diagnostics 130 ms p50); most time is the model's two passes |
+| Confirmation (write) | 31 | 2.76 s / 3.51 s | confirm_action 644 ms p50 (Sheets append) |
+Barge-in: the model stops in 0.48 s p50 (Day-1 test); the browser flushes playback 0.2 ms after `interrupted`.
+
+### Failure modes as implemented
+| Failure | Behaviour |
+|---|---|
+| Live socket drops or `go_away` | Relay resumes with the latest handle at the next turn boundary; an interrupted turn is replayed as text (decisions 38, 43) |
+| Backend write times out / 5xx | Guard retries once with the same idempotency key; if still unknown the action stays pending as "checking" and the late result is told to the model (45, 47) |
+| Cold ops-mock / slow tool | Tool timeouts return a short error the model can explain; reads are deduped within a turn (60) |
+| Unclear or negative reply | Guard refuses; the action stays pending and the model reads it back again (54, 61) |
+| Parallel tool calls | Answered together in one tool response, so the model speaks once (68) |
+| Bad or missing ID token | Socket closed with 4401 before any Live session opens |
+
+### Security and privacy
+Services are referenced only by service ID; no customer names, phone numbers or addresses exist in the seed data, corpus, logs or Sheets. No secrets (service-account identity everywhere), ops-mock private, Firestore rules deny all browser access, raw audio never stored, transcripts only when `STORE_TRANSCRIPTS=true`.
+
+### Known limitations
+- Remote fixes and van stock use the mock backend; only service requests reach a real system (Google Sheets).
+- Tool-heavy answers miss the 2.5 s target (3.0 s p50 on Cloud Run).
+- Spoken read-backs dropped a detail in 11 of 34 cloud checks; the screen card is always exact and the guard commits only that action.
+- No per-user daily limits; Sheets writes are serialised per relay instance only (decision 62).
+- `gemini-live-2.5-flash-native-audio` (the fallback) retires on 13 Dec 2026; the live model is set in config (`LIVE_MODEL_ID`), so switching is a redeploy.
