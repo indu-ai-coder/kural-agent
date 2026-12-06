@@ -72,7 +72,7 @@ class Settings(BaseSettings):
     related_incidents_max_age_days: int = 90  # vs the newest chat/ticket date (decision 42)
     store_transcripts: bool = True
     log_level: LogLevel = "INFO"
-    prompt_live_system: str = "live_system_v7"
+    prompt_live_system: str = "live_system_v8"
 
     # ---- Cost estimate rates, USD per 1M tokens ----
     price_audio_in_per_m: float = 3.00

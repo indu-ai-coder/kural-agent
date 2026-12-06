@@ -991,3 +991,11 @@ How prompts evolved: runtime prompts (`/prompts`) and Claude Code task prompts (
 - Changed vs previous version: no prompt file changed.
 - Measured effect: n/a (docs).
 - Human review needed on: the who-did-what wording; CLAUDE.md §2 still describes the eval module as planned (replay + judge).
+
+### 2026-12-06 08:00 IST · P-8 · live_system_v7 → v8: say Guindy as "Gindi" (decision 69)
+- Prompt given (excerpt): "I want to change pronunciation of guindy or change the area as velachery from records..."
+- What I (Claude Code) did: new `prompts/live_system_v8.md` (v7 untouched) with one rule under "Language and script": Chennai area names said the local way (Guindy = "Gindi" / கிண்டி, Velachery, Adyar), Tamil script in Tamil replies, "Gindi" in Tanglish/English. Default `PROMPT_LIVE_SYSTEM=live_system_v8` (config, .env.example, .env.deploy.example, test_config).
+- Key decisions + why: decision 69: prompt rule instead of moving the scenario's data to Velachery (re-ingest) a day before the deadline.
+- Changed vs previous version: v7 → v8, one added line; everything else unchanged.
+- Measured effect: tests/shared 55 passed. Pronunciation to be heard on the cloud after the relay redeploy (DTH re-recording).
+- Human review needed on: listen to "Gindi" in the DTH take; if it still says "Gwin-dee", typing the question also works.
