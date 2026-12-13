@@ -1053,3 +1053,11 @@ How prompts evolved: runtime prompts (`/prompts`) and Claude Code task prompts (
 - Changed vs previous version: no prompt file changed.
 - Measured effect: n/a (docs).
 - Human review needed on: wording of the gaps.
+
+### 2026-12-13 IST · Extension · Raise and Fix sequences, step by step
+- Prompt given (excerpt): two sequence diagrams (Raise, Fix) from the design document: "shall we add it in design with detailed explanation and publish in Github?" → "Yes, add and push"
+- What I (Claude Code) did: checked both diagrams against the code and the guard contract, then added `docs/architecture.md` §5.1 Raise and §5.2 Fix as Mermaid sequences with a step table each (what happens, which guard rule applies, why). Linked from the README and `docs/challenge.md`.
+- Key decisions + why: Mermaid instead of the images (renders on GitHub, reviewable text, one source of truth). Corrected five details from the images: the fix is `set_wifi_band` (band 5), not "switch_5ghz_ch36"; the open-SR check and the proposal are separate steps and the guard re-checks duplicates at propose time; open SRs come from the SR adapter (Sheets); a failed fix proposes an SR with a rule-based priority, not always P2; an uncertain write is re-checked with the same key after the one retry (decision 47).
+- Changed vs previous version: no prompt file changed.
+- Measured effect: n/a (docs).
+- Human review needed on: the step tables' wording.

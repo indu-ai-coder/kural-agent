@@ -128,7 +128,7 @@ Writes only ever go through **`propose_*` → spoken read-back → `confirm_acti
 - **Raise:** `get_open_requests` (duplicate check) / `check_van_stock` → `propose_service_request` stores a pending action in Firestore and returns `readback_text` → the model reads it back word for word → the engineer says "sari, confirm" (or taps Confirm) → `confirm_action` → the guard checks it deterministically (the action is pending, not expired and from the same session; the reply has a yes and no negation, in Tamil, Tanglish or English; a per-session write limit applies at propose time) → `ServiceRequestAdapter.create(idempotency_key=confirmation_id)` → SR ID spoken and shown.
 - **Fix:** `get_service` → `run_diagnostics` (read-only) + `search_knowledge` → `propose_remote_fix` → read-back → confirmation → guard → `NetworkOpsAdapter.execute` → the relay **re-runs diagnostics** and stores `post_check` → the model says whether it worked; if not, it moves on to Raise.
 
-Diagrams of both paths: [docs/architecture.md §5](docs/architecture.md#5-action-execution-path). Guard rules: [contracts/data-models.md](contracts/data-models.md).
+Step-by-step sequences of both actions, with what the guard checks at each step: [Raise (§5.1)](docs/architecture.md#51-raise-step-by-step-service-request-into-google-sheets) · [Fix (§5.2)](docs/architecture.md#52-fix-step-by-step-remote-fix-with-a-post-check). Guard rules: [contracts/data-models.md](contracts/data-models.md).
 
 ---
 

@@ -126,6 +126,112 @@ flowchart LR
   KX -.->|engineer agrees| R1
 ```
 
+### 5.1 Raise, step by step (service request into Google Sheets)
+Example: "Guindy C-16 cabinet-la six customers offline, pakkathula road thondraanga. SR podanuma?"
+
+```mermaid
+sequenceDiagram
+  autonumber
+  actor E as Field engineer
+  participant W as Web app (phone)
+  participant R as Relay + ConfirmationGuard (Cloud Run)
+  participant G as Gemini Live
+  participant S as SR adapter (Google Sheets)
+  E->>W: speaks (16 kHz PCM)
+  W->>R: audio over WebSocket
+  R->>G: forward audio
+  G->>R: tool call get_open_requests(cabinet CAB-C16)
+  R->>S: list open SRs for the cabinet
+  S-->>R: none open
+  R-->>G: tool response (no open SR)
+  G->>R: tool call propose_service_request(fibre, P1, CAB-C16, summary)
+  Note over R: Guard at propose: validate payload, duplicate rule again,<br/>write limit, build readback_text in code,<br/>store pending action (expires in 120 s), cancel any other pending action
+  R-->>W: action_update PENDING (card shows the exact read-back)
+  R-->>G: tool response (confirmation_id, readback_text)
+  G-->>W: spoken read-back, word for word (24 kHz)
+  E->>W: "Sari, confirm" (or taps Confirm)
+  W->>R: audio (or ui_decision)
+  G->>R: tool call confirm_action(confirmation_id, confirm)
+  Note over R: Guard at confirm: same session, not expired, still pending,<br/>yes in a LATER turn than the proposal (voice),<br/>Tamil/English yes-word present and no no-word
+  R->>S: create(idempotency_key = confirmation_id)
+  alt outcome uncertain (timeout or 5xx)
+    R->>S: retry once, same key
+    Note over R,S: still uncertain: status stays pending, Kural says "checking",<br/>relay re-checks with the same key every 10 s, 3 times
+  end
+  S-->>R: row added, SR-20002
+  R-->>W: action_update COMMITTED (Raised SR-20002)
+  R-->>G: tool response (committed, say_id "S R, two zero zero zero two")
+  G-->>W: speaks the SR ID one character at a time
+```
+
+| Step | What happens | Why it matters |
+|---|---|---|
+| 1–3 | The browser streams 16 kHz audio to the relay, which forwards it to the Live session it holds for this user (opened only after the Firebase ID token was verified). | One model in the live path; no audio stored. |
+| 4–7 | Gemini first checks for an open SR on the cabinet. The open SRs come from the SR adapter, which reads the Google Sheet. | Avoids a duplicate SR in the normal case. |
+| 8 | Gemini proposes the SR. The guard validates it in code: service or cabinet must exist, team and priority must be valid, the **duplicate rule** is applied again (an open SR for the same service and team, or a cabinet-wide SR on the cabinet, refuses it with `duplicate_open_sr`), and the session write limit is checked. It then builds `readback_text` **in code** and stores one pending action that expires in 120 s. | The model cannot change what will be written after the read-back: the card and the write use the stored payload. |
+| 9–11 | The card shows the read-back; Gemini says it word for word. After the turn, the relay compares what was spoken with `readback_text` and logs any mismatch. | The engineer hears and sees the same action. |
+| 12–14 | The engineer says yes (or taps Confirm); Gemini calls `confirm_action`. | |
+| Guard note after 14 | The guard checks: same session, not expired, still pending, the spoken yes came in a **later** turn than the proposal, and the transcript has a yes-word (for example sari, aamaa, confirm, சரி) and no no-word (venaam, wait, no, இல்லை). A UI tap counts as an explicit yes. | No LLM decides whether a write happens. A failed check leaves the action pending and Kural reads it back again. |
+| 15–16 | The write uses the confirmation ID as its **idempotency key**. If the outcome is unknown, the guard retries once with the same key; if still unknown, Kural says it is checking and the relay re-checks in the background. | A retry can never create a second SR, and Kural never says "done" without proof. |
+| 17–20 | The SR row is in the Sheet; the card turns green; Gemini says the ID from `say_id`, one character at a time. | IDs are not read as numbers ("twenty thousand two"). |
+
+### 5.2 Fix, step by step (remote fix with a post-check)
+Example: "SVC-88112 Wi-Fi evening-la romba slow. Remote-a check panni fix pannunga."
+
+```mermaid
+sequenceDiagram
+  autonumber
+  actor E as Field engineer
+  participant W as Web app (phone)
+  participant R as Relay + ConfirmationGuard (Cloud Run)
+  participant G as Gemini Live
+  participant N as Network Ops API (mock)
+  participant K as Knowledge (Firestore vectors)
+  E->>W: speaks
+  W->>R: audio over WebSocket
+  R->>G: forward audio
+  G->>R: tool calls get_service + run_diagnostics(wifi) + search_knowledge (in parallel)
+  R->>N: service record + read-only diagnostics
+  N-->>R: 2.4 GHz channel 6, 14 neighbours (congested)
+  R->>K: two queries (spoken + English), fused
+  K-->>R: SOP and chats on Wi-Fi congestion
+  R-->>G: one combined tool response
+  G->>R: tool call propose_remote_fix(set_wifi_band, band 5, reason)
+  Note over R: Guard at propose: service exists, action fits the service type,<br/>band and channel allowed, build readback_text, store pending (120 s)
+  R-->>W: action_update PENDING (fix card)
+  R-->>G: tool response (confirmation_id, readback_text)
+  G-->>W: spoken read-back (the engineer can interrupt)
+  E->>W: "Yes"
+  W->>R: audio
+  G->>R: tool call confirm_action(confirmation_id, confirm)
+  Note over R: Guard at confirm: same checks as Raise
+  R->>N: execute(set_wifi_band 5, idempotency_key = confirmation_id)
+  N-->>R: done (moved to 5 GHz channel 36)
+  rect rgb(255, 248, 220)
+    Note over R,N: Post-check in code, no LLM
+    R->>N: run diagnostics again (scope wifi)
+    N-->>R: fresh reading: 5 GHz ch 36, 2 neighbours, flag ok
+  end
+  R-->>W: action_update COMMITTED (with post_check)
+  R-->>G: tool response (committed + post_check)
+  alt post-check ok
+    G-->>W: "Channel 6-la 14 neighbours irundhadhu, ippo 5 GHz channel 36, clean. Second visit thevai illa."
+  else fault persists or post-check unknown
+    G-->>W: says the fix did not work and proposes an SR to the right team (Raise path, 5.1)
+  end
+```
+
+| Step | What happens | Why it matters |
+|---|---|---|
+| 4–9 | Gemini reads the service, runs **read-only** diagnostics and searches the knowledge base in one go; the relay answers all three in one combined response (decision 68). | The fix is chosen from a measured reading plus the documents, not guessed. |
+| 10 | Gemini proposes `set_wifi_band` to 5 GHz (the documents' fix for a congested 2.4 GHz line). The guard checks the action fits the service type (Wi-Fi and ONT actions only on fibre services, entitlement resync only on DTH) and that the band and channel are allowed, then stores the pending action with a read-back built in code. | An impossible or wrong-type fix is refused before the engineer is asked. |
+| 11–16 | Read-back, a spoken yes in a later turn, and the same guard checks as Raise. | Same safety gate for every write. |
+| 17–18 | The Network Ops API runs the fix, with the confirmation ID as the idempotency key. | A retry never runs the fix twice. |
+| 19–20 | **Post-check:** the guard immediately runs diagnostics again (Wi-Fi actions → `wifi`, ONT actions → `line`, DTH → `dth`) and stores the result with the action. | Whether the fix worked is decided by a fresh reading in code; Gemini only reports it. |
+| 21–24 | The card shows before → after. If the flag is ok, Kural says so with the values; if not (or the check could not run), it says the fix did not work and offers an SR, with a priority chosen by the rules (P1 area outage or safety, P2 customer fully down, P3 degraded, P4 minor). | Honest result: in the voice eval, fixes were reported honestly 17 of 17 times. |
+
+Supported remote fixes: `reboot_ont`, `change_wifi_channel`, `set_wifi_band`, `resync_dth_entitlement`, `reprovision_ont` (its read-back always warns the customer is offline for about 2 minutes). A fibre LOS cannot be fixed remotely; Kural goes straight to Raise. Full rules: [contracts/data-models.md §4](../contracts/data-models.md#4-confirmationguard-deterministic-no-llm).
+
 ## 6. Main sequence (hero: ONT LOS → area fault → SR)
 ```mermaid
 sequenceDiagram
