@@ -11,6 +11,7 @@
 | **Live app** | https://kural-agent-indu.web.app (sign in with any Google account; all data is fictional) |
 | **Demo video** | [Watch the 2-minute demo](https://drive.google.com/file/d/1yctKYaMtnG-wJubdDkRolmv5CVF8J9q_/view?usp=sharing) (Google Drive) |
 | **LinkedIn post** | [Read the post](https://lnkd.in/p/ge4J7bFm) |
+| **Challenge checklist** | [How Kural meets Problem Statement 1, point by point](docs/challenge.md): every requirement of the brief with the evidence, and the brief itself |
 | **Evaluator guide** | [Test Kural in 10 minutes](docs/evaluator-guide.md): sign in, the three flows, what to look for, how to try to break it |
 
 ### Why Kural stands out

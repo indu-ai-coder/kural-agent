@@ -1045,3 +1045,11 @@ How prompts evolved: runtime prompts (`/prompts`) and Claude Code task prompts (
 - Changed vs previous version: no prompt file changed. The first dish wording ("ippo align pannalaama?") gave only the safety advice and no SR, so the guide uses the wording that asks for an SR.
 - Measured effect: 3 of 3 Raise lines committed on the local stack; the duplicate refusal was seen on the repeat.
 - Human review needed on: closing evaluator SRs in the Sheet between judging rounds.
+
+### 2026-12-13 IST · Extension · Challenge checklist (Problem Statement 1)
+- Prompt given (excerpt): "Should we have the problem statement Captured in Repo -- Problem statement 1" (brief pasted) → "Yes, write and push"
+- What I (Claude Code) did: new `docs/challenge.md`: every requirement of the brief (the four "you decide" items, the eight key capabilities, the five demo items, measurable value, the bonus) mapped to what Kural does and the evidence (eval report, spike report, ROI, screenshots, contracts), with the gaps stated; the brief itself quoted in Part 2. Linked from the README. All relative links checked.
+- Key decisions + why: state gaps (sub-second only for barge-in, strict task completion 48 % / 44 %, language match ~75 %, bonus designed but not built) rather than claim full coverage.
+- Changed vs previous version: no prompt file changed.
+- Measured effect: n/a (docs).
+- Human review needed on: wording of the gaps.
