@@ -1037,3 +1037,11 @@ How prompts evolved: runtime prompts (`/prompts`) and Claude Code task prompts (
 - Changed vs previous version: no prompt file changed.
 - Measured effect: n/a (docs and one data document).
 - Human review needed on: the guide's wording; repeating the SVC-88112 reset if evaluators run the Wi-Fi fix (it moves the line to 5 GHz each time).
+
+### 2026-12-13 IST · Extension · Evaluator guide: duplicate SRs and backup Raise lines
+- Prompt given (excerpt): "if already SR is created as SR20001 another one will not create.. then how evaluator can test it" → "Yes, update and push"
+- What I (Claude Code) did: tested on the local stack (emulators, local ops-mock and relay, prompt v9, typed): the C-16 cabinet line raises an SR once and the second try gets "SR already open"; two backup lines on other services both raised SRs (SVC-88127 dish, P3 to DTH with a safety line; SVC-88115 not in the documents, then P3 to the NOC). Added them to `docs/evaluator-guide.md` with an explanation of the duplicate check, and a note that the team closes demo SRs between rounds.
+- Key decisions + why: explain the duplicate refusal as the guard working, and give lines on other services, instead of loosening the duplicate rule (decision 49).
+- Changed vs previous version: no prompt file changed. The first dish wording ("ippo align pannalaama?") gave only the safety advice and no SR, so the guide uses the wording that asks for an SR.
+- Measured effect: 3 of 3 Raise lines committed on the local stack; the duplicate refusal was seen on the repeat.
+- Human review needed on: closing evaluator SRs in the Sheet between judging rounds.

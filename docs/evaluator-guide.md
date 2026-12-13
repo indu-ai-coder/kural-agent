@@ -30,6 +30,18 @@ Expect: Kural reads the diagnostics (Wi-Fi: 2.4 GHz channel 6 crowded by 14 neig
 
 Expect: Kural checks for an open SR on the cabinet, then reads back one cabinet SR to the fibre team. Say **"Sari, confirm"** (or "Yes, confirm"). Kural says the SR number one character at a time ("S R, two zero zero zero one") and the card shows **Raised SR-2000x**.
 
+**Kural says an SR is already open?** Then another evaluator raised it first, and you are seeing the **duplicate check**: Kural names the open SR (for example "SR-20003 is already open, no need for a new one") and writes nothing. That is the guard working. It blocks a second SR for the same cabinet, or for the same service and team, while the first is open. To see a new SR being raised, use one of these lines instead (each uses a different service, so each works once):
+
+> "SVC-88127 dish wind-la move aayiduchu, partial channels mattum varudhu. Dish second floor mela, inniku romba kaathu. Naalaiku crew-kku SR podunga."
+
+Expect: a safety line (no work on the roof in high wind), then a P3 SR to the DTH team. Say "Yes, confirm".
+
+> "SVC-88115 OLT port-oda GEM port config enna value-la vechirukkanum?" then "Sari, NOC-kku SR podunga."
+
+Expect: Kural says the value is not in the company documents (no invented number) and, when asked, reads back a P3 SR to the NOC. Say "Yes, confirm".
+
+You can also try any service from SVC-88101 to SVC-88130 with your own fault description and ask for an SR.
+
 ## 3. What to look at on screen
 | Panel | What it shows |
 |---|---|
@@ -50,7 +62,7 @@ Expect: Kural checks for an open SR on the cabinet, then reads back one cabinet 
 - **Wrong ID:** say a service ID that does not exist (for example "SVC-99999"). Kural says it cannot find it and asks again.
 
 ## 5. Things that are expected
-- **Shared demo data.** Every evaluator uses the same mock network and the same SR sheet. If someone already ran a flow, Kural may say the Wi-Fi is already fine, the ONT is already online, or **an SR is already open** for that cabinet (the duplicate check). That is the correct behaviour.
+- **Shared demo data.** Every evaluator uses the same mock network and the same SR sheet. If someone already ran a flow, Kural may say the Wi-Fi is already fine, the ONT is already online, or **an SR is already open** for that cabinet or service (the duplicate check; see the backup Raise lines in section 2). That is the correct behaviour. Between judging rounds, the team closes the demo SRs in the Sheet so the main lines work again.
 - **Remote fixes are mocked.** They change a mock network, not a real one. Service requests are written to a real Google Sheet (the system of record in this prototype).
 - **Answers with tools take a few seconds** (about 3 s typical on Cloud Run). Kural may say a short "checking" first.
 - **Speech recognition is not perfect in noise.** If an ID is misheard, Kural says it cannot find it and asks again; it never acts on a guessed ID.
