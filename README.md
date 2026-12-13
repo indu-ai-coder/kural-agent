@@ -11,6 +11,7 @@
 | **Live app** | https://kural-agent-indu.web.app (sign in with any Google account; all data is fictional) |
 | **Demo video** | [Watch the 2-minute demo](https://drive.google.com/file/d/1yctKYaMtnG-wJubdDkRolmv5CVF8J9q_/view?usp=sharing) (Google Drive) |
 | **LinkedIn post** | [Read the post](https://lnkd.in/p/ge4J7bFm) |
+| **Evaluator guide** | [Test Kural in 10 minutes](docs/evaluator-guide.md): sign in, the three flows, what to look for, how to try to break it |
 
 ### Why Kural stands out
 - **Hands-free in Tamil, Tanglish and English, in street noise.** One native-audio model (`gemini-3.8-live`) understood 10/10 clips in ~10 dB street noise and stops within 481 ms when interrupted (the browser flushes playback in 0.2 ms).
@@ -23,7 +24,7 @@
 
 ## Try it in 60 seconds
 
-Open https://kural-agent-indu.web.app, sign in with any Google account, press **Start** and speak (or type in the box):
+Open https://kural-agent-indu.web.app, sign in with any Google account, press **Start** and speak (or type in the box). The full step-by-step is in the [evaluator guide](docs/evaluator-guide.md).
 
 | Flow | Say or type | What Kural does |
 |---|---|---|
