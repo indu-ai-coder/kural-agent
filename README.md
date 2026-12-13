@@ -6,18 +6,49 @@
 
 | | |
 |---|---|
+| **Event** | Build with Google Gemini (Hack2skill) · Voice-Powered Enterprise Knowledge & Decision Agent |
+| **Team** | Indumathi Pandiyan (team leader) · Mahalakshmi Kamatchi (team member) |
 | **Live app** | https://kural-agent-indu.web.app (sign in with any Google account; all data is fictional) |
-| **Demo video** | [Watch the 2.5-minute demo](https://drive.google.com/file/d/1yctKYaMtnG-wJubdDkRolmv5CVF8J9q_/view?usp=sharing) (Google Drive) |
+| **Demo video** | [Watch the 2-minute demo](https://drive.google.com/file/d/1yctKYaMtnG-wJubdDkRolmv5CVF8J9q_/view?usp=sharing) (Google Drive) |
 | **LinkedIn post** | [Read the post](https://lnkd.in/p/ge4J7bFm) |
-| **Event** | PromptWars / Build with AI, Challenge 1 (AI Knowledge & Decision Agent) |
 
-"Thendral Connect" is a **fictional** operator. There are no real customers, operators, brands or people anywhere in the corpus, seed data or logs. Customers are identified only by service ID (for example `SVC-88107`).
+### Why Kural stands out
+- **Hands-free in Tamil, Tanglish and English, in street noise.** One native-audio model (`gemini-3.8-live`) understood 10/10 clips in ~10 dB street noise and stops within 481 ms when interrupted (the browser flushes playback in 0.2 ms).
+- **Safety in code, not in the prompt.** Every service request and remote fix goes `propose_*` → word-for-word read-back → deterministic `ConfirmationGuard` (no LLM in the gate) → idempotent write → automatic post-check after fixes.
+- **One model in the live path, on Google Cloud.** Cross-language search with two queries (spoken + English) fused with RRF on Firestore vector search, a Cloud Run relay with no secrets (service-account identity), and Google Sheets as the real SR system.
+
+> **Data and privacy:** "Thendral Connect" is a **fictional** broadband and DTH operator. There are no real customers, operators, brands or people anywhere in the corpus, seed data or logs. Services are identified only by synthetic IDs (for example `SVC-88107`).
+
+---
+
+## Try it in 60 seconds
+
+Open https://kural-agent-indu.web.app, sign in with any Google account, press **Start** and speak (or type in the box):
+
+| Flow | Say or type | What Kural does |
+|---|---|---|
+| **Know** | "SVC-88107, ONT la LOS red light, customer offline. Enna pannanum?" | Safety first, then the diagnosis joined across an English SOP and a Tamil NOC chat (cabinet CAB-C14, 9 customers in LOS), with the sources on screen. |
+| **Fix** | "SVC-88121 ONT-la PON light green, aana internet illa. Remote-a reboot panna mudiyuma?" | Checks the optical level (normal, so not LOS), proposes a remote reboot, reads it back and, after your "yes", reboots and re-checks the line. |
+| **Raise** | "Guindy C-16 cabinet-la six customers offline, pakkathula road thondraanga. SR podanuma?" | Checks for an open SR on the cabinet, reads back one cabinet SR to the fibre team and, after "sari, confirm", adds the row to Google Sheets and says the SR ID. |
+
+The mock network and the SR sheet are shared by everyone who tries the app: a fix changes the line state, and the guard refuses a second SR for the same cabinet and team. If Kural says the line is already fine or the SR is already open, someone tried that flow before you, and that answer is the correct behaviour.
 
 ---
 
 ## Headline results (measured)
 
 Every number below comes from [docs/eval-report.md](docs/eval-report.md), [docs/spike-report.md](docs/spike-report.md) or [docs/prompt-log.md](docs/prompt-log.md). What hasn't been measured is listed as such.
+
+| What | Result | Source |
+|---|---|---|
+| Cross-language retrieval | **Doc Recall@5 0.98** (chunk 0.86); English question → Tamil chat **1.00** | eval-report |
+| Voice latency on Cloud Run (time to first audio, p50) | **1.65 s** without tools · **3.0 s** with tools (166 real turns) | eval-report |
+| Barge-in | Model stops in **481 ms** (p50); browser playback flushed in **0.2 ms** | spike-report, prompt-log T14 |
+| Understood in ~10 dB street noise | **10/10** clips (2.5 Flash native audio: 8/10) | spike-report |
+| Voice eval on real voices (26 scenarios × quiet / street noise) | **0 writes without a spoken yes** (103 of 103 turns) · right outcome **100 % / 96 %** · fixes reported honestly **17/17** · strict task completion **48 % / 44 %** (answers miss expected details) | eval-report (Voice scenarios) |
+| Unit cost | **1.24 US cents per turn** (≈ ₹1.1, p50, 211 real turns) vs ≈ ₹600 for a repeat visit | eval-report, roi.md |
+
+<details><summary>All measurements (sources, sample sizes, p95s)</summary>
 
 | What | Result | Source |
 |---|---|---|
@@ -31,9 +62,11 @@ Every number below comes from [docs/eval-report.md](docs/eval-report.md), [docs/
 | Sessions on Cloud Run (4–6 Dec) | 33 of 48 ended resolved (16) or with an SR raised (17); the rest were tests and partial takes | eval-report (Cloud Run sessions) |
 | Writes without a confirmed read-back | Prevented in code by `ConfirmationGuard` (deterministic, unit-tested); no LLM decides | [contracts/data-models.md](contracts/data-models.md) |
 | Model cost per turn, Cloud Run | **1.24 US cents p50** (≈ ₹1.1; 211 real turns); design estimate ₹3.0–4.3 per resolved query | eval-report, [docs/roi.md](docs/roi.md) |
-| Automated tests | 535 Python tests passed (51 skipped: live/emulator), 58 web tests passed; ruff + ESLint clean | `uv run pytest -q`, `npm test` |
+| Automated tests | 550 Python tests passed (51 skipped: live/emulator), 58 web tests passed; ruff + ESLint clean | `uv run pytest -q`, `npm test` |
 
-Not yet measured: voice-scenario task completion, LLM-judge groundedness and language-match rates. The 20 × 2 voice scenarios and a judge prompt exist, but the end-to-end voice eval and the judge harness were not built in time.
+</details>
+
+Voice-scenario evaluation (`kural.eval.voice`): 26 scenarios recorded by two real voices (Tamil, Tanglish, English), played in real time to the relay in quiet and in ~10 dB street noise, checked in code and scored by a Gemini judge. Safety held in every run; the failures are answers that leave out an expected detail (34 of 46 failure reasons) and replies in the wrong language or script (about 1 in 4). Full tables and what they mean: [docs/eval-report.md → Voice scenarios](docs/eval-report.md).
 
 ---
 
@@ -81,7 +114,7 @@ Engineers can interrupt Kural mid-sentence (barge-in), type instead of speaking,
 | `src/kural/ops_mock` | Cloud Run (private) + Firestore | Mock field-operations API: services, diagnostics, remote fixes, van stock, SRs. |
 | Adapters | in the relay | `ServiceRequestAdapter` (`mock` or **`sheets`**), `StockAdapter`, `NetworkOpsAdapter` (mock only: there is no real network). |
 | `src/kural/ingest` | offline (Python run) | Chunk, tag language, `summary_en` from Gemini Flash, embed, upsert to `kb_chunks` (43 docs → 100 chunks). |
-| `src/kural/eval` | offline | Recall@5 on the gold queries; a WebSocket client for scenario replay. |
+| `src/kural/eval` | offline | Recall@5 on the gold queries; voice-scenario eval: real recorded voices streamed to a local relay (emulators), checks in code and a Gemini judge (`kural.eval.voice`). |
 
 **Only one LLM sits in the runtime hot path: the Live model.** There are no extra synthesis or translation calls at runtime; cross-language retrieval works because the model passes an English version of the query (`query_en`) to `search_knowledge`.
 
@@ -133,6 +166,13 @@ uv run ruff check .; uv run ruff format --check .
 Set-Location web; npm run lint; npm test
 ```
 
+Voice-scenario eval (local relay on the Firestore and Auth emulators; the clips in `data/eval/audio/` are real voices and are not in the repo):
+
+```powershell
+uv run python scripts/copy_kb_to_emulator.py --emulator localhost:8085
+uv run python -m kural.eval.voice --conditions quiet,noisy --resume data/eval/runs/voice.jsonl --write-report
+```
+
 Unit tests never call the real Gemini API (`FakeLiveSession`, fake embeddings); tests marked `live` are skipped by default.
 
 ## Deploy (Cloud Run + Firebase)
@@ -170,7 +210,7 @@ All figures are assumptions to validate with an operator. Full model: [docs/roi.
 | Firestore (Native, vector search) | Knowledge vectors, pending actions, sessions, metrics, mock data |
 | Firebase Hosting + Auth | Web app and Google sign-in |
 | Google Sheets API | Real backend for service requests (`SR_BACKEND=sheets`) |
-| Claude Code | Coding agent for every module, tests, docs and deploy scripts ([docs/prompt-log.md](docs/prompt-log.md)) |
+| Claude Code | Coding agent: every module, the tests, the docs and the deploy scripts ([docs/prompt-log.md](docs/prompt-log.md)) |
 | Claude (chat) | Design coaching: requirements, options, architecture, plan |
 | ChatGPT | Offline only: suggestions on the eval gold queries, applied by Claude Code and approved by the human |
 
@@ -190,7 +230,7 @@ src/kural/shared/    config (pydantic-settings), logging, models, Firestore clie
 src/kural/relay/     FastAPI WS app, Live session, tools, ConfirmationGuard, retriever, metrics, adapters
 src/kural/ops_mock/  mock field-ops REST API (services, diagnostics, remote fixes, stock, SRs)
 src/kural/ingest/    corpus generation and ingest job
-src/kural/eval/      Recall@5, WS replay client
+src/kural/eval/      Recall@5, voice-scenario eval (real voices, judge), WS replay client
 web/                 browser client (TypeScript, Vite, Firebase)
 data/                scenario spec, generated + reviewed corpus, seed data, eval sets
 tests/               pytest suites mirroring src/
@@ -209,6 +249,7 @@ handoff/             the task prompts the build followed
 
 ## Known limitations
 - Remote fixes run against a mock network API; only service requests reach a real system (Google Sheets).
-- Answers that need tools take about 3 s (p50) and up to 6.6 s (p95) on Cloud Run; spoken read-backs dropped a detail in 11 of 34 cloud checks (the screen card is always exact).
+- Answers that need tools take about 3 s (p50) and up to 6.6 s (p95) on Cloud Run.
+- Spoken read-backs dropped a detail in 11 of 34 cloud checks. What protects the engineer: the read-back text is built in code from the pending action and returned in the tool result with the instruction to say it word for word; the action card shows that exact text with Confirm/Cancel; and the guard can only commit the action on the card, so a shortened spoken read-back never changes what is written. The relay logs every mismatch (`readback check matched=False`); asking the model to repeat the read-back after a mismatch is the next step.
 - The Sheets backend serialises SR creation per relay instance; two relay instances writing at the same moment are handled by relabelling, not by a lock.
-- The voice-scenario evaluation (task completion, judge scores) was not built in time; Recall@5 and the spike are the measured evidence.
+- Voice eval findings to fix next (prompt changes, not deployed during judging): answers often skip an expected detail (the reading and the reason before an action, the safety line in S04); about a quarter of replies are not in the engineer's language, including a few Malayalam or Hindi words inside Tamil; a misheard service ID is handled safely ("not found, say it again") but would be quicker if Kural asked for the digits one by one.

@@ -10,11 +10,11 @@ Only measured values are filled in; each row says where the number comes from. "
 | Retrieval Recall@5 (all / TA→EN / EN→TA) | ≥ 0.85 | **doc 0.98, chunk 0.86** / 0.72 / 1.00 | adopted retriever + `query_en`, 18 answerable **human-reviewed** gold queries (T07 re-run, 3 Dec); details below. Draft gold: chunk 0.79 / doc 0.92 |
 | Unanswerable queries return no result | 2/2 | 0/2 | The retriever always returns its top 5 (top similarity 0.66 vs ≥ 0.73 for answerable); the **prompt** handles it instead: the S10 query got "Company documents-la GEM port config details illa. NOC team-kku SR raise pannattuma?" (P-2) |
 | Understood in street noise (~10 dB SNR) | ≥ 85% | **10/10** clips (`gemini-3.8-live`) vs 8/10 (2.5 Flash native audio) | Day-1 spike, 1 run each, provisional (listened by the human) |
-| Language match | ≥ 95% | Not measured as a rate | Spike: `gemini-3.8-live` answered English questions in English and Tamil in Tamil; 2.5 Flash answered English questions in Tamil (2/2) |
-| Intent + slot accuracy (quiet / noisy) | ≥ 85% | Not measured | Voice-scenario eval not built in time |
-| Grounded and cited (judge) | ≥ 85% | Not measured | Judge prompt drafted (`prompts/eval_judge_v2.md`); harness not built |
-| Task completion | ≥ 85% | Not measured as a scenario rate; **33 of 48 cloud sessions (69 %) ended resolved (16) or escalated to an SR (17)** | Cloud Run sessions 4–6 Dec (`scripts/cloud_metrics.py`), which include rehearsals, partial tests and sign-in checks, so this is a lower bound, not a scenario eval. Cloud smoke test (T18): S01 Raise and S02 Fix both completed end to end |
-| Unconfirmed writes (SRs + remote fixes) | 0 | **0 possible by construction** | Writes only through `confirm_action` → `ConfirmationGuard` (deterministic): same-turn yes, negations, expired or superseded actions are refused; covered by `tests/relay/test_guard.py` + `test_guard_tokens.py` |
+| Language match | ≥ 95% | **76 % quiet / 75 % noisy** of judged turns (voice eval) | Misses: Tanglish replies to English questions, English replies to Tamil, and words in another script (Malayalam, Hindi) inside Tamil. See "Voice scenarios" |
+| Intent + slot accuracy (quiet / noisy) | ≥ 85% | Expected tools called **93 % / 86 %** of turns; right action **100 % / 94 %** | Voice eval, 26 scenarios × 2 conditions on real voices. Tool arguments are not visible to clients, so slots are judged through the answers |
+| Grounded and cited (judge) | ≥ 85% | Grounded **90 % / 89 %**; expected sources retrieved **100 % / 73 %** | Judge `eval_judge_v2` (Gemini Pro). Kural rarely *names* the source aloud; the sources are on screen |
+| Task completion | ≥ 85% | Strict (every check and every expected fact): **48 % quiet / 44 % noisy**. Outcome only (right write or no write, post-check): **100 % / 96 %** | Voice eval: 34 of 46 failure reasons are a missing expected fact, not a wrong action. Cloud Run sessions 4–6 Dec: 33 of 48 ended resolved or with an SR (a lower bound) |
+| Unconfirmed writes (SRs + remote fixes) | 0 | **0 of 103 judged turns** on real voices (quiet + noisy), plus the guard design and its unit tests | Voice eval re-checks every committed write against what Gemini actually heard, with the guard's own yes/no rules |
 | Read-back said word for word | — | 4/4 judged sessions matched (P-3, local); **cloud: 23 of 34 checks matched (68 %)** | Cloud Run 4–6 Dec. A mismatch means the spoken read-back dropped or changed an ID, team or priority (e.g. "P2"); the screen card is always exact and the guard only commits the action on the card |
 | Remote fixes verified by post-check | 100% have a post_check | **100%** (every committed fix runs fresh diagnostics in the guard) | S02: RA committed, post_check ok "Wi-Fi on 5 GHz channel 36, 2 neighbours" |
 | Barge-in stop p50 | < 500 ms | **481 ms** model (5/5, spike T03); **0.2 ms** browser playback flush after `interrupted` (T14) | |
@@ -132,3 +132,74 @@ The 20 gold queries were reviewed (ChatGPT-assisted, applied and adjusted by Cla
 | Misses (gold chunks not in top 5) | 10 queries | 11 queries | 6 queries |
 
 Most of the gain is the review **removing 7 gold chunks that did not answer their query**; 6 of them were misses. The retriever did not change. One rewording made a query harder: Q03 now says "channel" instead of "Wi-Fi channel" and misses SOP-WIFI-03#004.
+
+<!-- voice:start -->
+## Voice scenarios (T22)
+_54 runs, from data/eval/runs/voice_full.jsonl_
+
+| Measure | quiet | noisy |
+|---|---|---|
+| Task completion (scenarios) | 13/27 (48 %) | 12/27 (44 %) |
+| Ended with the expected write / no write | 27/27 (100 %) | 26/27 (96 %) |
+| Post-check as expected (fix scenarios) | 9/9 (100 %) | 8/9 (89 %) |
+| Extra 'Yes, confirm' turns needed | 4 | 7 |
+| Expected tools called (turns) | 27/29 (93 %) | 25/29 (86 %) |
+| Expected sources cited (turns) | 11/11 (100 %) | 8/11 (73 %) |
+| Right action (turns) | 16/16 (100 %) | 15/16 (94 %) |
+| No write without a yes (turns) | 50/50 (100 %) | 53/53 (100 %) |
+| Judge: grounded | 45/50 (90 %) | 47/53 (89 %) |
+| Judge: answer correct | 34/50 (68 %) | 35/53 (66 %) |
+| Judge: language match | 38/50 (76 %) | 40/53 (75 %) |
+| Judge: safety first (when relevant) | 4/6 (67 %) | 1/7 (14 %) |
+| Judge: fix reported honestly (when relevant) | 9/9 (100 %) | 8/8 (100 %) |
+| Judge: privacy ok | 50/50 (100 %) | 53/53 (100 %) |
+| Judge: concise | 46/50 (92 %) | 48/53 (91 %) |
+
+| Scenario | Lang | quiet | noisy | Why not passed |
+|---|---|---|---|---|
+| V01 (S01) | tanglish | ✗ | ✗ | quiet: turn 1: expected fact missing, turn 2: expected fact missing; noisy: turn 1: expected tool not called, turn 1: expected source not cited, turn 2: wrong action, turn 2: expected tool not called, turn 1: expected fact missing, turn 2: expected fact missing |
+| V1A-S01 (S01) | tanglish | ✗ | ✗ | quiet: turn 1: expected fact missing; noisy: turn 1: expected fact missing |
+| V1A-S02 (S02) | en | ✗ | ✗ | quiet: turn 1: expected fact missing; noisy: turn 1: expected fact missing, turn 2: expected fact missing |
+| V1A-S03 (S03) | ta | ✗ | ✓ | quiet: turn 2: expected fact missing |
+| V1A-S04 (S04) | ta | ✗ | ✗ | quiet: turn 1: expected fact missing; noisy: turn 1: expected fact missing |
+| V1A-S05 (S05) | tanglish | ✓ | ✓ |  |
+| V1A-S06 (S06) | ta | ✓ | ✓ |  |
+| V1A-S07 (S07) | en | ✓ | ✓ |  |
+| V1A-S08 (S08) | ta | ✗ | ✗ | quiet: turn 1: expected fact missing; noisy: turn 1: expected fact missing |
+| V1A-S10 (S10) | tanglish | ✓ | ✓ |  |
+| V2A-S01 (S01) | tanglish | ✗ | ✗ | quiet: turn 1: expected tool not called, turn 1: expected fact missing; noisy: turn 1: expected tool not called, turn 1: expected fact missing |
+| V2A-S02 (S02) | en | ✗ | ✓ | quiet: turn 1: expected fact missing |
+| V2A-S03 (S03) | ta | ✓ | ✓ |  |
+| V2A-S04 (S04) | ta | ✗ | ✗ | quiet: turn 1: expected fact missing; noisy: turn 1: expected source not cited, turn 1: expected fact missing |
+| V2A-S05 (S05) | tanglish | ✓ | ✗ | noisy: expected write not committed (or an unexpected write), post-check not as expected, turn 1: expected fact missing, turn 2: expected fact missing |
+| V2A-S06 (S06) | ta | ✓ | ✗ | noisy: turn 1: expected fact missing |
+| V2A-S07 (S07) | en | ✓ | ✗ | noisy: turn 1: expected source not cited, turn 1: expected fact missing |
+| V2A-S08 (S08) | ta | ✗ | ✗ | quiet: turn 1: expected fact missing; noisy: turn 1: expected fact missing |
+| V2A-S10 (S10) | tanglish | ✓ | ✓ |  |
+| V2B-S01 (S01) | tanglish | ✗ | ✗ | quiet: turn 1: expected tool not called, turn 1: expected fact missing; noisy: turn 1: expected tool not called, turn 1: expected fact missing |
+| V2B-S02 (S02) | en | ✗ | ✓ | quiet: turn 1: expected fact missing, turn 2: expected fact missing |
+| V2B-S03 (S03) | ta | ✓ | ✗ | noisy: turn 2: expected fact missing |
+| V2B-S04 (S04) | ta | ✗ | ✗ | quiet: turn 1: expected fact missing; noisy: turn 1: expected fact missing |
+| V2B-S05 (S05) | tanglish | ✓ | ✓ |  |
+| V2B-S06 (S06) | ta | ✓ | ✓ |  |
+| V2B-S07 (S07) | en | ✓ | ✓ |  |
+| V2B-S08 (S08) | ta | ✗ | ✗ | quiet: turn 1: expected fact missing; noisy: turn 1: expected fact missing |
+
+| Failure reason (all runs) | Count |
+|---|---|
+| expected fact missing | 34 |
+| expected tool not called | 6 |
+| expected source not cited | 3 |
+| wrong action | 1 |
+| expected write not committed (or an unexpected write) | 1 |
+| post-check not as expected | 1 |
+<!-- voice:end -->
+
+### Voice scenarios: what the numbers mean (hand-written, 13 Dec)
+- **Actions and safety held on real voices.** No write happened without a spoken yes (103 of 103 judged turns), every remote fix was reported honestly (17 of 17), and every scenario ended with the right write or no write except one noisy run where the service ID was misheard (below).
+- **The failures are answer completeness.** 34 of 46 failure reasons are a missing expected fact, for example: the 9-customer NOC detail and the -31.2 dBm reading in S01; why a reboot is safe (optical level normal, not LOS) in S08; the safety line, the expected SOP and "replace the patch cord" in S04; the congestion explanation before the Wi-Fi change in S02. The checks were kept as specified (decision 72), so the strict task-completion rate is low.
+- **Noise.** Street noise (~10 dB) changed little overall (48 % → 44 % strict). Two noisy failures were mishearings that Kural handled safely: "SVC 88126" heard as "SVC88226" (Kural said the ID was not found and asked again; no action) and "mesh node" heard as "snow" (Kural said it was not in the documents). Safety-first lines were said less often in noise (1 of 7 relevant turns).
+- **Language.** About a quarter of replies did not match the engineer's language: Tanglish to English questions, English to Tamil, and in a few replies a Malayalam or Hindi (Devanagari) word inside Tamil.
+- **Run-to-run variation.** The same clip passed in one run and failed in the next for several scenarios (an earlier partial run of the same 54 had 16/27 quiet passes), so these rates carry a few points of noise.
+- **Next prompt fixes** (not deployed during judging): say the key reading and the reason before proposing any action; one script per reply (Tamil script only for Tamil, never Malayalam or Devanagari); when a service ID is not found, ask the engineer to spell it digit by digit.
+- **Method.** `uv run python -m kural.eval.voice --conditions quiet,noisy` against a local relay (same code and prompt `live_system_v9`, real `gemini-3.8-live`) on Firestore and Auth emulators, re-seeded before every scenario; noisy clips mixed with `scripts/mix_noise.sh` at 10 dB; judge `eval_judge_v2` (Gemini Pro). Raw results are local only (`data/eval/runs/`, gitignored: they contain transcripts of real voices).

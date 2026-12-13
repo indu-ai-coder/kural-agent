@@ -10,7 +10,7 @@ import yaml
 ROOT = Path(__file__).resolve().parents[2]
 _DECLS = json.loads((ROOT / "contracts/tools.json").read_text("utf-8"))["function_declarations"]
 TOOLS = {t["name"] for t in _DECLS}
-ACTIONS = {"none", "propose", "confirm", "cancel"}
+ACTIONS = {"none", "propose", "confirm", "cancel", "any"}  # any: either is fine in that turn
 
 
 def load() -> list[dict]:

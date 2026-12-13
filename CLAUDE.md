@@ -1,6 +1,6 @@
 # CLAUDE.md: Kural Voice Field-Service Agent
 
-> "Kural" (குரல்) means "voice" in Tamil. This is a PromptWars / Build with AI hackathon entry.
+> "Kural" (குரல்) means "voice" in Tamil. This is an entry for Build with Google Gemini (Hack2skill), challenge "Voice-Powered Enterprise Knowledge & Decision Agent".
 > Claude Code reads this file automatically. Read it fully before starting any task.
 
 ## 1. Overview

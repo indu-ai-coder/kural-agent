@@ -178,7 +178,7 @@ sequenceDiagram
 | Guard | Two-step write gating, domain validation, post-check after remote fixes | Python + Firestore | Safety enforced in code |
 | Adapters | SRs + van stock (mock / Google Sheets); network ops (mock) | Cloud Run ops-mock + Sheets API | Switch by config; no secrets (service-account auth) |
 | Ingest | Chunk, enrich, embed | Offline Python run + Gemini Flash | Repeatable; re-run skips unchanged chunks |
-| Eval | Recall@5 on reviewed gold questions; cloud session metrics (`scripts/cloud_metrics.py`) | Python | Evidence |
+| Eval | Recall@5 on reviewed gold questions; voice-scenario eval on real recorded voices with a Gemini judge (`kural.eval.voice`, local relay on emulators); cloud session metrics (`scripts/cloud_metrics.py`) | Python + Gemini Pro (judge) | Evidence |
 
 ## 8. Non-functionals (as built, measured)
 

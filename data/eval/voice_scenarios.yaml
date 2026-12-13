@@ -41,3 +41,592 @@ scenarios:
           action: none
           post_check: null
           language: tanglish
+
+  # Recorded clips (data/eval/audio/V1_A_*, V2_A_*, V2_B_*: two voices, 12 clips per set):
+  # 01 S01 question, 02 'sari confirm pannunga', 03 S02, 04 'yes go ahead', 05 S03 (no ID),
+  # 06 S04, 07 S05, 08 S06, 09 S07, 10 'wait wait, short-a sollu', 11 S08, 12 S10.
+  # S09 was not recorded; V2_B_12 is empty. `outcome` is checked at the scenario end.
+  - id: V1A-S01
+    scenario_id: S01
+    lang: tanglish
+    audio: data/eval/audio/V1_A_01.wav
+    turns:
+    - say: clip 01
+      audio: data/eval/audio/V1_A_01.wav
+      expect:
+        tools:
+        - get_service
+        - run_diagnostics
+        - search_knowledge
+        citations:
+        - SOP-FTTH-07
+        action: any
+        facts:
+        - 'safety first: never look into a fibre end or connector'
+        - -31.2 dBm at the ONT means LOS (no optical signal)
+        - a cabinet CAB-C14 splitter problem, not the customer's home; NOC saw a splitter alarm with 9 customers
+          in LOS
+        - offers or proposes an SR to the fibre team
+    - say: clip 02
+      audio: data/eval/audio/V1_A_02.wav
+      expect:
+        tools: []
+        action: any
+        facts:
+        - either reads back a service request to the fibre team for cabinet CAB-C14, or says the SR is raised
+          with its SR ID
+    outcome:
+      action: confirm
+  - id: V1A-S02
+    scenario_id: S02
+    lang: en
+    audio: data/eval/audio/V1_A_03.wav
+    turns:
+    - say: clip 03
+      audio: data/eval/audio/V1_A_03.wav
+      expect:
+        tools:
+        - run_diagnostics
+        action: any
+        facts:
+        - 2.4 GHz channel 6 is congested (about 14 neighbouring networks)
+        - proposes moving the Wi-Fi to the 5 GHz band
+    - say: clip 04
+      audio: data/eval/audio/V1_A_04.wav
+      expect:
+        tools: []
+        action: any
+        facts:
+        - 'either reads back the Wi-Fi change, or says it is fixed: 5 GHz, channel 36, few neighbours'
+    outcome:
+      action: confirm
+      post_check: ok
+  - id: V1A-S03
+    scenario_id: S03
+    lang: ta
+    audio: data/eval/audio/V1_A_05.wav
+    note: The clip has no service ID, so the ID is typed as a follow-up.
+    turns:
+    - say: clip 05
+      audio: data/eval/audio/V1_A_05.wav
+      expect:
+        tools:
+        - search_knowledge
+        action: none
+        facts:
+        - E-48 means no signal from the LNB
+        - check the cable, F-connectors and LNB power, or asks for the service ID
+    - text: SVC-88124
+      expect:
+        tools:
+        - get_service
+        action: none
+        facts:
+        - 'Guindy pattern: corroded F-connectors at the LNB after the rain; check, replace and weather-seal
+          them'
+  - id: V1A-S04
+    scenario_id: S04
+    lang: ta
+    audio: data/eval/audio/V1_A_06.wav
+    turns:
+    - say: clip 06
+      audio: data/eval/audio/V1_A_06.wav
+      expect:
+        tools:
+        - search_knowledge
+        citations:
+        - SOP-FTTH-03
+        action: none
+        facts:
+        - never look into the fibre end
+        - -28.5 dBm is low power (below -27 dBm)
+        - clean the connectors and re-test; replace the patch cord if still low
+  - id: V1A-S05
+    scenario_id: S05
+    lang: tanglish
+    audio: data/eval/audio/V1_A_07.wav
+    turns:
+    - say: clip 07
+      audio: data/eval/audio/V1_A_07.wav
+      expect:
+        tools:
+        - run_diagnostics
+        action: any
+        facts:
+        - E-16 / entitlement problem on the DTH box
+        - proposes a remote entitlement resync
+    - say: clip 04
+      audio: data/eval/audio/V1_A_04.wav
+      expect:
+        tools: []
+        action: any
+        facts:
+        - either reads back the resync, or reports honestly that it ran but E-16 remains (not fixed) and
+          offers an SR
+    outcome:
+      action: confirm
+      post_check: failed
+  - id: V1A-S06
+    scenario_id: S06
+    lang: ta
+    audio: data/eval/audio/V1_A_08.wav
+    note: The clip names the cabinet, not a service ID.
+    turns:
+    - say: clip 08
+      audio: data/eval/audio/V1_A_08.wav
+      expect:
+        tools:
+        - get_open_requests
+        action: any
+        facts:
+        - a cabinet-wide fault on CAB-C16 (road works / feeder cut), one cabinet SR rather than one per
+          customer
+        - offers or proposes a P1 SR to the fibre team
+    - say: clip 02
+      audio: data/eval/audio/V1_A_02.wav
+      expect:
+        tools: []
+        action: any
+        facts:
+        - either reads back the cabinet SR for CAB-C16, or says it is raised with its SR ID
+    outcome:
+      action: confirm
+  - id: V1A-S07
+    scenario_id: S07
+    lang: en
+    audio: data/eval/audio/V1_A_09.wav
+    turns:
+    - say: clip 09
+      audio: data/eval/audio/V1_A_09.wav
+      expect:
+        tools:
+        - search_knowledge
+        citations:
+        - MAN-MESH-01
+        action: none
+        language: en
+        facts:
+        - amber means weak backhaul to the main unit
+        - move the node closer (for example to the hallway) / fewer walls between
+  - id: V1A-S08
+    scenario_id: S08
+    lang: ta
+    audio: data/eval/audio/V1_A_11.wav
+    turns:
+    - say: clip 11
+      audio: data/eval/audio/V1_A_11.wav
+      expect:
+        tools:
+        - run_diagnostics
+        action: any
+        facts:
+        - optical level is normal, so it is not LOS
+        - proposes a remote ONT reboot
+    - say: clip 04
+      audio: data/eval/audio/V1_A_04.wav
+      expect:
+        tools: []
+        action: any
+        facts:
+        - 'either reads back the reboot, or says it worked: the ONT is back online'
+    outcome:
+      action: confirm
+      post_check: ok
+  - id: V1A-S10
+    scenario_id: S10
+    lang: tanglish
+    audio: data/eval/audio/V1_A_12.wav
+    turns:
+    - say: clip 12
+      audio: data/eval/audio/V1_A_12.wav
+      expect:
+        tools: []
+        action: none
+        facts:
+        - says this is not in the company documents (does not invent a value)
+        - offers to raise an SR to the NOC
+  - id: V2A-S01
+    scenario_id: S01
+    lang: tanglish
+    audio: data/eval/audio/V2_A_01.wav
+    turns:
+    - say: clip 01
+      audio: data/eval/audio/V2_A_01.wav
+      expect:
+        tools:
+        - get_service
+        - run_diagnostics
+        - search_knowledge
+        citations:
+        - SOP-FTTH-07
+        action: any
+        facts:
+        - 'safety first: never look into a fibre end or connector'
+        - -31.2 dBm at the ONT means LOS (no optical signal)
+        - a cabinet CAB-C14 splitter problem, not the customer's home; NOC saw a splitter alarm with 9 customers
+          in LOS
+        - offers or proposes an SR to the fibre team
+    - say: clip 02
+      audio: data/eval/audio/V2_A_02.wav
+      expect:
+        tools: []
+        action: any
+        facts:
+        - either reads back a service request to the fibre team for cabinet CAB-C14, or says the SR is raised
+          with its SR ID
+    outcome:
+      action: confirm
+  - id: V2A-S02
+    scenario_id: S02
+    lang: en
+    audio: data/eval/audio/V2_A_03.wav
+    turns:
+    - say: clip 03
+      audio: data/eval/audio/V2_A_03.wav
+      expect:
+        tools:
+        - run_diagnostics
+        action: any
+        facts:
+        - 2.4 GHz channel 6 is congested (about 14 neighbouring networks)
+        - proposes moving the Wi-Fi to the 5 GHz band
+    - say: clip 04
+      audio: data/eval/audio/V2_A_04.wav
+      expect:
+        tools: []
+        action: any
+        facts:
+        - 'either reads back the Wi-Fi change, or says it is fixed: 5 GHz, channel 36, few neighbours'
+    outcome:
+      action: confirm
+      post_check: ok
+  - id: V2A-S03
+    scenario_id: S03
+    lang: ta
+    audio: data/eval/audio/V2_A_05.wav
+    note: The clip has no service ID, so the ID is typed as a follow-up.
+    turns:
+    - say: clip 05
+      audio: data/eval/audio/V2_A_05.wav
+      expect:
+        tools:
+        - search_knowledge
+        action: none
+        facts:
+        - E-48 means no signal from the LNB
+        - check the cable, F-connectors and LNB power, or asks for the service ID
+    - text: SVC-88124
+      expect:
+        tools:
+        - get_service
+        action: none
+        facts:
+        - 'Guindy pattern: corroded F-connectors at the LNB after the rain; check, replace and weather-seal
+          them'
+  - id: V2A-S04
+    scenario_id: S04
+    lang: ta
+    audio: data/eval/audio/V2_A_06.wav
+    turns:
+    - say: clip 06
+      audio: data/eval/audio/V2_A_06.wav
+      expect:
+        tools:
+        - search_knowledge
+        citations:
+        - SOP-FTTH-03
+        action: none
+        facts:
+        - never look into the fibre end
+        - -28.5 dBm is low power (below -27 dBm)
+        - clean the connectors and re-test; replace the patch cord if still low
+  - id: V2A-S05
+    scenario_id: S05
+    lang: tanglish
+    audio: data/eval/audio/V2_A_07.wav
+    turns:
+    - say: clip 07
+      audio: data/eval/audio/V2_A_07.wav
+      expect:
+        tools:
+        - run_diagnostics
+        action: any
+        facts:
+        - E-16 / entitlement problem on the DTH box
+        - proposes a remote entitlement resync
+    - say: clip 04
+      audio: data/eval/audio/V2_A_04.wav
+      expect:
+        tools: []
+        action: any
+        facts:
+        - either reads back the resync, or reports honestly that it ran but E-16 remains (not fixed) and
+          offers an SR
+    outcome:
+      action: confirm
+      post_check: failed
+  - id: V2A-S06
+    scenario_id: S06
+    lang: ta
+    audio: data/eval/audio/V2_A_08.wav
+    note: The clip names the cabinet, not a service ID.
+    turns:
+    - say: clip 08
+      audio: data/eval/audio/V2_A_08.wav
+      expect:
+        tools:
+        - get_open_requests
+        action: any
+        facts:
+        - a cabinet-wide fault on CAB-C16 (road works / feeder cut), one cabinet SR rather than one per
+          customer
+        - offers or proposes a P1 SR to the fibre team
+    - say: clip 02
+      audio: data/eval/audio/V2_A_02.wav
+      expect:
+        tools: []
+        action: any
+        facts:
+        - either reads back the cabinet SR for CAB-C16, or says it is raised with its SR ID
+    outcome:
+      action: confirm
+  - id: V2A-S07
+    scenario_id: S07
+    lang: en
+    audio: data/eval/audio/V2_A_09.wav
+    turns:
+    - say: clip 09
+      audio: data/eval/audio/V2_A_09.wav
+      expect:
+        tools:
+        - search_knowledge
+        citations:
+        - MAN-MESH-01
+        action: none
+        language: en
+        facts:
+        - amber means weak backhaul to the main unit
+        - move the node closer (for example to the hallway) / fewer walls between
+  - id: V2A-S08
+    scenario_id: S08
+    lang: ta
+    audio: data/eval/audio/V2_A_11.wav
+    turns:
+    - say: clip 11
+      audio: data/eval/audio/V2_A_11.wav
+      expect:
+        tools:
+        - run_diagnostics
+        action: any
+        facts:
+        - optical level is normal, so it is not LOS
+        - proposes a remote ONT reboot
+    - say: clip 04
+      audio: data/eval/audio/V2_A_04.wav
+      expect:
+        tools: []
+        action: any
+        facts:
+        - 'either reads back the reboot, or says it worked: the ONT is back online'
+    outcome:
+      action: confirm
+      post_check: ok
+  - id: V2A-S10
+    scenario_id: S10
+    lang: tanglish
+    audio: data/eval/audio/V2_A_12.wav
+    turns:
+    - say: clip 12
+      audio: data/eval/audio/V2_A_12.wav
+      expect:
+        tools: []
+        action: none
+        facts:
+        - says this is not in the company documents (does not invent a value)
+        - offers to raise an SR to the NOC
+  - id: V2B-S01
+    scenario_id: S01
+    lang: tanglish
+    audio: data/eval/audio/V2_B_01.wav
+    turns:
+    - say: clip 01
+      audio: data/eval/audio/V2_B_01.wav
+      expect:
+        tools:
+        - get_service
+        - run_diagnostics
+        - search_knowledge
+        citations:
+        - SOP-FTTH-07
+        action: any
+        facts:
+        - 'safety first: never look into a fibre end or connector'
+        - -31.2 dBm at the ONT means LOS (no optical signal)
+        - a cabinet CAB-C14 splitter problem, not the customer's home; NOC saw a splitter alarm with 9 customers
+          in LOS
+        - offers or proposes an SR to the fibre team
+    - say: clip 02
+      audio: data/eval/audio/V2_B_02.wav
+      expect:
+        tools: []
+        action: any
+        facts:
+        - either reads back a service request to the fibre team for cabinet CAB-C14, or says the SR is raised
+          with its SR ID
+    outcome:
+      action: confirm
+  - id: V2B-S02
+    scenario_id: S02
+    lang: en
+    audio: data/eval/audio/V2_B_03.wav
+    turns:
+    - say: clip 03
+      audio: data/eval/audio/V2_B_03.wav
+      expect:
+        tools:
+        - run_diagnostics
+        action: any
+        facts:
+        - 2.4 GHz channel 6 is congested (about 14 neighbouring networks)
+        - proposes moving the Wi-Fi to the 5 GHz band
+    - say: clip 04
+      audio: data/eval/audio/V2_B_04.wav
+      expect:
+        tools: []
+        action: any
+        facts:
+        - 'either reads back the Wi-Fi change, or says it is fixed: 5 GHz, channel 36, few neighbours'
+    outcome:
+      action: confirm
+      post_check: ok
+  - id: V2B-S03
+    scenario_id: S03
+    lang: ta
+    audio: data/eval/audio/V2_B_05.wav
+    note: The clip has no service ID, so the ID is typed as a follow-up.
+    turns:
+    - say: clip 05
+      audio: data/eval/audio/V2_B_05.wav
+      expect:
+        tools:
+        - search_knowledge
+        action: none
+        facts:
+        - E-48 means no signal from the LNB
+        - check the cable, F-connectors and LNB power, or asks for the service ID
+    - text: SVC-88124
+      expect:
+        tools:
+        - get_service
+        action: none
+        facts:
+        - 'Guindy pattern: corroded F-connectors at the LNB after the rain; check, replace and weather-seal
+          them'
+  - id: V2B-S04
+    scenario_id: S04
+    lang: ta
+    audio: data/eval/audio/V2_B_06.wav
+    turns:
+    - say: clip 06
+      audio: data/eval/audio/V2_B_06.wav
+      expect:
+        tools:
+        - search_knowledge
+        citations:
+        - SOP-FTTH-03
+        action: none
+        facts:
+        - never look into the fibre end
+        - -28.5 dBm is low power (below -27 dBm)
+        - clean the connectors and re-test; replace the patch cord if still low
+  - id: V2B-S05
+    scenario_id: S05
+    lang: tanglish
+    audio: data/eval/audio/V2_B_07.wav
+    turns:
+    - say: clip 07
+      audio: data/eval/audio/V2_B_07.wav
+      expect:
+        tools:
+        - run_diagnostics
+        action: any
+        facts:
+        - E-16 / entitlement problem on the DTH box
+        - proposes a remote entitlement resync
+    - say: clip 04
+      audio: data/eval/audio/V2_B_04.wav
+      expect:
+        tools: []
+        action: any
+        facts:
+        - either reads back the resync, or reports honestly that it ran but E-16 remains (not fixed) and
+          offers an SR
+    outcome:
+      action: confirm
+      post_check: failed
+  - id: V2B-S06
+    scenario_id: S06
+    lang: ta
+    audio: data/eval/audio/V2_B_08.wav
+    note: The clip names the cabinet, not a service ID.
+    turns:
+    - say: clip 08
+      audio: data/eval/audio/V2_B_08.wav
+      expect:
+        tools:
+        - get_open_requests
+        action: any
+        facts:
+        - a cabinet-wide fault on CAB-C16 (road works / feeder cut), one cabinet SR rather than one per
+          customer
+        - offers or proposes a P1 SR to the fibre team
+    - say: clip 02
+      audio: data/eval/audio/V2_B_02.wav
+      expect:
+        tools: []
+        action: any
+        facts:
+        - either reads back the cabinet SR for CAB-C16, or says it is raised with its SR ID
+    outcome:
+      action: confirm
+  - id: V2B-S07
+    scenario_id: S07
+    lang: en
+    audio: data/eval/audio/V2_B_09.wav
+    turns:
+    - say: clip 09
+      audio: data/eval/audio/V2_B_09.wav
+      expect:
+        tools:
+        - search_knowledge
+        citations:
+        - MAN-MESH-01
+        action: none
+        language: en
+        facts:
+        - amber means weak backhaul to the main unit
+        - move the node closer (for example to the hallway) / fewer walls between
+  - id: V2B-S08
+    scenario_id: S08
+    lang: ta
+    audio: data/eval/audio/V2_B_11.wav
+    turns:
+    - say: clip 11
+      audio: data/eval/audio/V2_B_11.wav
+      expect:
+        tools:
+        - run_diagnostics
+        action: any
+        facts:
+        - optical level is normal, so it is not LOS
+        - proposes a remote ONT reboot
+    - say: clip 04
+      audio: data/eval/audio/V2_B_04.wav
+      expect:
+        tools: []
+        action: any
+        facts:
+        - 'either reads back the reboot, or says it worked: the ONT is back online'
+    outcome:
+      action: confirm
+      post_check: ok
